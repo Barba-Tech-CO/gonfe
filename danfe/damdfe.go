@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/validacao"
 )
 
 // alturaDocMDFe é o espaço vertical de cada linha da tabela de documentos.

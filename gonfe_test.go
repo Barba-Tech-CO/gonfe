@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe"
+	"github.com/Barba-Tech-CO/gonfe"
 )
 
 // A versão vem do VERSION, que só o commit de release muda: não envelhece como a constante antiga.

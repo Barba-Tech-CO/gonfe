@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/cteos"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/internal/rtctest"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cteos"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/internal/rtctest"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // O CT-e OS com os grupos da reforma que o esquema prevê para ele (sem NFF e sem PAA, que o TCTeOS não tem) passa no

@@ -25,11 +25,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/validacao"
 )
 
 // Opcoes ajusta a geração do documento auxiliar.

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // enveloparMDFe embrulha a resposta no envelope que os serviços de MDF-e

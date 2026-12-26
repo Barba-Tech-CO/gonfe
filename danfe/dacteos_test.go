@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/cteos"
-	"github.com/sisgt-sistemas/gonfe/danfe"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/xmldsig"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cteos"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/xmldsig"
 )
 
 // fretamentoExemplo monta um CT-e OS de transporte de pessoas — o caso com mais

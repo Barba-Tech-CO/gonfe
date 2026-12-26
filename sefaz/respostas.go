@@ -4,8 +4,8 @@ import (
 	"encoding/xml"
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // RetConsStatServ é a resposta da consulta de status do serviço.

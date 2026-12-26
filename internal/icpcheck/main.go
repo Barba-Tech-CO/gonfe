@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/icpbrasil"
+	"github.com/Barba-Tech-CO/gonfe/icpbrasil"
 )
 
 const (

@@ -18,9 +18,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/xmldsig"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/xmldsig"
 )
 
 // Versao é a versão do leiaute de eventos implementada por este pacote.

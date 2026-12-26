@@ -8,7 +8,7 @@
 //
 // Certificados A3 (token ou cartão inteligente) e HSMs não são carregados aqui,
 // mas podem ser usados na assinatura através da interface
-// [github.com/sisgt-sistemas/gonfe/xmldsig.Assinante].
+// [github.com/Barba-Tech-CO/gonfe/xmldsig.Assinante].
 package certificado
 
 import (
@@ -27,7 +27,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/internal/pkcs12"
+	"github.com/Barba-Tech-CO/gonfe/internal/pkcs12"
 )
 
 // Erros devolvidos pelo pacote.

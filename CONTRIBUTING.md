@@ -30,7 +30,7 @@ golangci-lint, govulncheck e o `xmllint`), pelo `Makefile`. Só Docker e `make`
 no host:
 
 ```bash
-git clone https://github.com/sisgt-sistemas/gonfe
+git clone https://github.com/Barba-Tech-CO/gonfe
 cd gonfe
 make image            # uma vez
 make ci               # o gate: formatação, vet, golangci-lint e testes

@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/nfce"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/nfce"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // cupomExemplo monta uma NFC-e de balcão, no Simples Nacional, sem

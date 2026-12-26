@@ -10,13 +10,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/internal/norm"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
-	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/internal/norm"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/validacao"
 )
 
 // ServicoMDFe identifica um serviço web do MDF-e.

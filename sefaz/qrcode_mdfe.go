@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
 )
 
 // QRCodeMDFe devolve o texto do QR Code do DAMDFE (infMDFeSupl/qrCodMDFe) da emissão normal. O MDF-e tem um endereço

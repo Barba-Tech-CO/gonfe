@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/uf"
-	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/Barba-Tech-CO/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/validacao"
 )
 
 func TestCPFValidos(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 func TestTodasAs27UFsTemCodigoENome(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 func temErro(erros error, campo string) bool {

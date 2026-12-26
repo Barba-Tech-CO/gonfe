@@ -28,10 +28,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/internal/norm"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/internal/norm"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // Versao é a versão do leiaute do serviço implementada por este pacote.

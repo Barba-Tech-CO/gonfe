@@ -5,7 +5,7 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
 )
 
 // matrizQR codifica o texto do QR Code de consulta (qrCodCTe, qrCodMDFe) na matriz que a página desenha. A margem

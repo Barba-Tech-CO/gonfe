@@ -5,7 +5,7 @@ import (
 	"encoding/xml"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 func TestParseDecimalPreservaEscala(t *testing.T) {

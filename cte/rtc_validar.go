@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/validacao"
 )
 
 // Os limites do esquema para os grupos da reforma tributária.

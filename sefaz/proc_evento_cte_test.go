@@ -6,13 +6,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
-	"github.com/sisgt-sistemas/gonfe/xmldsig"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/xmldsig"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // O procEventoCTe junta o evento assinado, byte a byte, com o retorno da SEFAZ: passa no esquema e a assinatura do

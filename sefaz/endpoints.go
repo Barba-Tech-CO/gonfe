@@ -32,8 +32,8 @@ package sefaz
 import (
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // Servico identifica um serviço web do ambiente autorizador.

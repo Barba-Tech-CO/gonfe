@@ -8,7 +8,7 @@
 //
 // # O que é compartilhado com o CT-e
 //
-// Do pacote [github.com/sisgt-sistemas/gonfe/cte] vêm o endereço, o grupo de
+// Do pacote [github.com/Barba-Tech-CO/gonfe/cte] vêm o endereço, o grupo de
 // impostos (ICMS e partilha), a carga, o modal rodoviário, a cobrança, os
 // componentes do valor, o responsável técnico e o protocolo. A chave de acesso,
 // a assinatura e o formato da mensagem de envio (gzip e base64) também são os
@@ -29,8 +29,8 @@ package ctesimp
 import (
 	"encoding/xml"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // Versao é a versão do leiaute implementada por este pacote.

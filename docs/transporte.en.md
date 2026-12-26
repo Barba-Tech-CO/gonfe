@@ -482,7 +482,7 @@ without sending.
 | DACTE (A4, half sheet, two per A4), DACTE OS, DAMDFE and CT-e event receipt | Local — see [Auxiliary documents](danfe.md) |
 
 The same table, with the recipe for each flow, is in
-[llms.txt](https://github.com/sisgt-sistemas/gonfe/blob/main/llms.txt) (Portuguese).
+[llms.txt](https://github.com/Barba-Tech-CO/gonfe/blob/main/llms.txt) (Portuguese).
 
 !!! warning "Service endpoints"
 

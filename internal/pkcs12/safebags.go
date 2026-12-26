@@ -11,7 +11,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/sisgt-sistemas/gonfe/internal/ber"
+	"github.com/Barba-Tech-CO/gonfe/internal/ber"
 )
 
 var (

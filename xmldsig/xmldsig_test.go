@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/internal/xmldom"
-	"github.com/sisgt-sistemas/gonfe/xmldsig"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/internal/xmldom"
+	"github.com/Barba-Tech-CO/gonfe/xmldsig"
 )
 
 const idExemplo = "NFe43260312345678000195550010000012341876543211"

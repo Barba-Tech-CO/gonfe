@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/danfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 var meiaFolha = danfe.Opcoes{Papel: danfe.PapelA5}

@@ -3,8 +3,8 @@ package nfce
 import (
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // Os endereços de consulta e de QR Code da NFC-e são definidos por cada estado

@@ -1,6 +1,6 @@
 # gonfe
 
-> Biblioteca Go (módulo `github.com/sisgt-sistemas/gonfe`, Go 1.26, Linux) para emitir documentos fiscais eletrônicos brasileiros: CT-e 4.00 (modelo 57), CT-e OS (67), CT-e Simplificado, MDF-e 3.00 (58), NF-e e NFC-e 4.00. Monta o XML pelo leiaute, valida, assina (XMLDSig da SEFAZ), transmite (SOAP 1.2 com TLS mútuo) e gera os documentos auxiliares em PDF (DACTE, DAMDFE, DANFE). Go puro, sem CGO.
+> Biblioteca Go (módulo `github.com/Barba-Tech-CO/gonfe`, Go 1.26, Linux) para emitir documentos fiscais eletrônicos brasileiros: CT-e 4.00 (modelo 57), CT-e OS (67), CT-e Simplificado, MDF-e 3.00 (58), NF-e e NFC-e 4.00. Monta o XML pelo leiaute, valida, assina (XMLDSig da SEFAZ), transmite (SOAP 1.2 com TLS mútuo) e gera os documentos auxiliares em PDF (DACTE, DAMDFE, DANFE). Go puro, sem CGO.
 
 Este arquivo é o guia para LLMs e agentes que escrevem código com o gonfe. Os blocos de código são cópias de `exemplos/transporte/main.go`, que compila e cujo CT-e e MDF-e passam nos esquemas oficiais nos testes; um teste do repositório falha se este arquivo e o exemplo divergirem, ou se ele citar um identificador que não existe. A referência completa da API está no pkg.go.dev.
 
@@ -409,14 +409,14 @@ func dactesMeiaFolha(arquivos []string) error {
 
 ## Docs
 
-- [Referência da API (pkg.go.dev)](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe): todos os tipos e funções, com a documentação de cada campo.
-- [CT-e e MDF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/transporte.md): CT-e OS, CT-e Simplificado, reforma tributária, eventos do MDF-e.
-- [Documentos auxiliares](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/danfe.md): opções de cada PDF.
-- [Comunicação com a SEFAZ](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/sefaz.md): clientes, endereços, timeouts.
-- [Validação](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/validacao.md) e [valores decimais](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/decimais.md).
-- [CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md): o que mudou em cada versão, com a NT de origem.
+- [Referência da API (pkg.go.dev)](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe): todos os tipos e funções, com a documentação de cada campo.
+- [CT-e e MDF-e](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/transporte.md): CT-e OS, CT-e Simplificado, reforma tributária, eventos do MDF-e.
+- [Documentos auxiliares](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/danfe.md): opções de cada PDF.
+- [Comunicação com a SEFAZ](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/sefaz.md): clientes, endereços, timeouts.
+- [Validação](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/validacao.md) e [valores decimais](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/decimais.md).
+- [CHANGELOG](https://github.com/Barba-Tech-CO/gonfe/blob/main/CHANGELOG.md): o que mudou em cada versão, com a NT de origem.
 
 ## Optional
 
-- [NF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/nfe.md), [NFC-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/nfce.md), [eventos da NF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/eventos.md) e [distribuição de DF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/distribuicao.md).
-- [Certificado](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/certificado.md) e [assinatura](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/assinatura.md).
+- [NF-e](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/nfe.md), [NFC-e](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/nfce.md), [eventos da NF-e](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/eventos.md) e [distribuição de DF-e](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/distribuicao.md).
+- [Certificado](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/certificado.md) e [assinatura](https://github.com/Barba-Tech-CO/gonfe/blob/main/docs/assinatura.md).

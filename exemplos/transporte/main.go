@@ -27,13 +27,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/danfe"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 func main() {

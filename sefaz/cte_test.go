@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // enveloparCTe embrulha a resposta no envelope que os serviços de CT-e

@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 var consultaDeStatus = regexp.MustCompile(`<consStatServCTe .*</consStatServCTe>`)

@@ -1,6 +1,6 @@
 package mdfe
 
-import "github.com/sisgt-sistemas/gonfe/tipos"
+import "github.com/Barba-Tech-CO/gonfe/tipos"
 
 // InfModal envolve o grupo específico do meio de transporte.
 type InfModal struct {

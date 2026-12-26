@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/internal/rtctest"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/internal/rtctest"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // reformaExemplo é o CT-e de exemplo com todos os grupos da reforma tributária que o esquema prevê para ele.

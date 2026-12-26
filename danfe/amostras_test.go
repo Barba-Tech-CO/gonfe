@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
 )
 
 // amostras é a pasta onde TestGerarAmostras grava os PDFs dos exemplos: `make amostras`. Vazia, o teste é pulado.

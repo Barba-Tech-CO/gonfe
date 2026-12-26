@@ -1,6 +1,6 @@
 package nfe
 
-import "github.com/sisgt-sistemas/gonfe/tipos"
+import "github.com/Barba-Tech-CO/gonfe/tipos"
 
 // Emit é o grupo C: identificação do emitente do documento.
 type Emit struct {

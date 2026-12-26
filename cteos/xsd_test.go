@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // O CT-e OS de exemplo, assinado, passa no esquema oficial (cteOS_v4.00) e o modal rodoviário de outros serviços no

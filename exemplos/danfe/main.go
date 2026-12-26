@@ -17,14 +17,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/cteos"
-	"github.com/sisgt-sistemas/gonfe/danfe"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/nfce"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cteos"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/nfce"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 func main() {

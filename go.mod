@@ -1,4 +1,4 @@
-module github.com/sisgt-sistemas/gonfe
+module github.com/Barba-Tech-CO/gonfe
 
 go 1.26
 

@@ -3,8 +3,8 @@ package norm_test
 import (
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/internal/norm"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/internal/norm"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 type endereco struct {

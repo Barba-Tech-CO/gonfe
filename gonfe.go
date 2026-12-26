@@ -10,43 +10,43 @@
 //
 // Transporte:
 //
-//   - [github.com/sisgt-sistemas/gonfe/cte] — CT-e modelo 57, leiaute 4.00, e os
+//   - [github.com/Barba-Tech-CO/gonfe/cte] — CT-e modelo 57, leiaute 4.00, e os
 //     eventos do CT-e (cancelamento, carta de correção, comprovante e insucesso
 //     de entrega, desacordo), que valem para os três modelos do CT-e.
-//   - [github.com/sisgt-sistemas/gonfe/cteos] — CT-e Outros Serviços, modelo 67.
-//   - [github.com/sisgt-sistemas/gonfe/ctesimp] — CT-e Simplificado.
-//   - [github.com/sisgt-sistemas/gonfe/mdfe] — MDF-e modelo 58, leiaute 3.00, com
+//   - [github.com/Barba-Tech-CO/gonfe/cteos] — CT-e Outros Serviços, modelo 67.
+//   - [github.com/Barba-Tech-CO/gonfe/ctesimp] — CT-e Simplificado.
+//   - [github.com/Barba-Tech-CO/gonfe/mdfe] — MDF-e modelo 58, leiaute 3.00, com
 //     encerramento, cancelamento e inclusão de condutor.
 //
 // Notas fiscais:
 //
-//   - [github.com/sisgt-sistemas/gonfe/nfe] — NF-e e NFC-e no leiaute 4.00.
-//   - [github.com/sisgt-sistemas/gonfe/nfce] — QR Code e URLs de consulta da NFC-e.
-//   - [github.com/sisgt-sistemas/gonfe/evento] — eventos da NF-e e inutilização.
-//   - [github.com/sisgt-sistemas/gonfe/dfe] — distribuição de DF-e.
+//   - [github.com/Barba-Tech-CO/gonfe/nfe] — NF-e e NFC-e no leiaute 4.00.
+//   - [github.com/Barba-Tech-CO/gonfe/nfce] — QR Code e URLs de consulta da NFC-e.
+//   - [github.com/Barba-Tech-CO/gonfe/evento] — eventos da NF-e e inutilização.
+//   - [github.com/Barba-Tech-CO/gonfe/dfe] — distribuição de DF-e.
 //
 // Comunicação, impressão e base:
 //
-//   - [github.com/sisgt-sistemas/gonfe/sefaz] — clientes dos serviços da NF-e, do
+//   - [github.com/Barba-Tech-CO/gonfe/sefaz] — clientes dos serviços da NF-e, do
 //     CT-e e do MDF-e (SOAP 1.2, TLS mútuo), endereços por UF, contingência
 //     do CT-e (SVC) e QR Code do DACTE.
-//   - [github.com/sisgt-sistemas/gonfe/danfe] — DACTE (A4, meia folha e dois por
+//   - [github.com/Barba-Tech-CO/gonfe/danfe] — DACTE (A4, meia folha e dois por
 //     A4), DACTE OS, DACTE simplificado, DAMDFE, comprovante de evento do CT-e,
 //     DANFE e cupom da NFC-e, em PDF.
-//   - [github.com/sisgt-sistemas/gonfe/certificado] — certificados A1 em PKCS#12
+//   - [github.com/Barba-Tech-CO/gonfe/certificado] — certificados A1 em PKCS#12
 //     (DER ou BER).
-//   - [github.com/sisgt-sistemas/gonfe/icpbrasil] — as raízes da ICP-Brasil em que
+//   - [github.com/Barba-Tech-CO/gonfe/icpbrasil] — as raízes da ICP-Brasil em que
 //     a conexão com a SEFAZ confia.
-//   - [github.com/sisgt-sistemas/gonfe/xmldsig] — assinatura e verificação no perfil
+//   - [github.com/Barba-Tech-CO/gonfe/xmldsig] — assinatura e verificação no perfil
 //     de XML Signature da SEFAZ.
-//   - [github.com/sisgt-sistemas/gonfe/xsd] — validação contra os esquemas
+//   - [github.com/Barba-Tech-CO/gonfe/xsd] — validação contra os esquemas
 //     oficiais, pelo xmllint.
-//   - [github.com/sisgt-sistemas/gonfe/chave] — chave de acesso de 44 posições.
-//   - [github.com/sisgt-sistemas/gonfe/tipos] — decimal de precisão fixa, data e
+//   - [github.com/Barba-Tech-CO/gonfe/chave] — chave de acesso de 44 posições.
+//   - [github.com/Barba-Tech-CO/gonfe/tipos] — decimal de precisão fixa, data e
 //     data/hora nos formatos do leiaute.
-//   - [github.com/sisgt-sistemas/gonfe/validacao] — CPF, CNPJ (inclusive
+//   - [github.com/Barba-Tech-CO/gonfe/validacao] — CPF, CNPJ (inclusive
 //     alfanumérico) e inscrição estadual.
-//   - [github.com/sisgt-sistemas/gonfe/uf] — códigos do IBGE, nomes e fusos horários.
+//   - [github.com/Barba-Tech-CO/gonfe/uf] — códigos do IBGE, nomes e fusos horários.
 //
 // # Emissão de um CT-e
 //
@@ -69,15 +69,15 @@
 //	proc, _ := cte.MontarCTeProc(assinado, ret.ProtCTe)
 //	pdf, _ := danfe.GerarDACTE(proc, danfe.Opcoes{})
 //
-// O MDF-e segue o mesmo caminho com [github.com/sisgt-sistemas/gonfe/mdfe] e
-// sefaz.NovoClienteMDFe, e a NF-e com [github.com/sisgt-sistemas/gonfe/nfe] e
+// O MDF-e segue o mesmo caminho com [github.com/Barba-Tech-CO/gonfe/mdfe] e
+// sefaz.NovoClienteMDFe, e a NF-e com [github.com/Barba-Tech-CO/gonfe/nfe] e
 // sefaz.NovoCliente.
 //
 // # Mais documentação
 //
 // O guia para LLMs e agentes, com as regras e as receitas completas do CT-e e
 // do MDF-e, é o arquivo llms.txt na raiz do repositório
-// (https://github.com/sisgt-sistemas/gonfe/blob/main/llms.txt). Os guias por
+// (https://github.com/Barba-Tech-CO/gonfe/blob/main/llms.txt). Os guias por
 // assunto estão no diretório docs, e os exemplos executáveis, no diretório
 // exemplos.
 //

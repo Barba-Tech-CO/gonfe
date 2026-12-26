@@ -3,7 +3,7 @@ package cte_test
 import (
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cte"
 )
 
 // Em homologação, as quatro partes saem com o literal que a SEFAZ exige (rejeições 646 a 649); em produção, nada muda.

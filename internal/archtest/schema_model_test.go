@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/cteos"
-	"github.com/sisgt-sistemas/gonfe/ctesimp"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cteos"
+	"github.com/Barba-Tech-CO/gonfe/ctesimp"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
 )
 
 // O modelo de cada documento espelha o esquema oficial: cada caminho de elemento e de atributo que o esquema admite,

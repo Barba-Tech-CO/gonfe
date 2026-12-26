@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/internal/pkcs12"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/internal/pkcs12"
 )
 
 var (

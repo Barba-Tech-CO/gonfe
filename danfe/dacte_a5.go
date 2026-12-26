@@ -3,8 +3,8 @@ package danfe
 import (
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
 )
 
 // A meia folha do DACTE é o A5 em paisagem, que o Manual do DACTE admite (MOC CT-e 4.00, Anexo II, §2.15). A

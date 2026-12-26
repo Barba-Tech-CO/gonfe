@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 func TestDataHoraFormataComFuso(t *testing.T) {

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
 )
 
 func TestCarregarPKCS12(t *testing.T) {

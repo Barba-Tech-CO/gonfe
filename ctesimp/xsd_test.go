@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/ctesimp"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/ctesimp"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // Os CT-e Simplificados de exemplo, assinados, passam no esquema oficial (cteSimp_v4.00) e o modal rodoviário no

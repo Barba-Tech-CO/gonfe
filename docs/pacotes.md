@@ -1,7 +1,7 @@
 # Pacotes
 
 A referência completa da API está no
-[pkg.go.dev](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe). Esta página descreve
+[pkg.go.dev](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe). Esta página descreve
 a divisão de responsabilidades e como os pacotes se relacionam.
 
 ## Mapa
@@ -233,5 +233,5 @@ Não são importáveis de fora do módulo, mas vale saber que existem:
 A compatibilidade segue as regras usuais do Go desde a 1.0: nada de mudança
 incompatível dentro da mesma versão maior. O que o leiaute obriga a deixar de
 usar fica, marcado `Deprecated`, e o `Validar` o recusa. Toda mudança está no
-[CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md),
+[CHANGELOG](https://github.com/Barba-Tech-CO/gonfe/blob/main/CHANGELOG.md),
 com a nota técnica de origem; leia-o antes de atualizar.

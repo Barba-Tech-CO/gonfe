@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
 )
 
 // O servidor pede o certificado do cliente listando autoridades que não são as da cadeia do emitente (o PFX sem as

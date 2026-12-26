@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/mdfe"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/xsd"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
 )
 
 // O MDF-e de exemplo, assinado, passa no esquema oficial (PL_MDFe_300b) e o modal rodoviário no esquema dele.

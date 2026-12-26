@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // servidorFalso responde a uma chamada SOAP com o corpo informado e guarda a

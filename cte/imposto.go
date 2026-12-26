@@ -1,6 +1,6 @@
 package cte
 
-import "github.com/sisgt-sistemas/gonfe/tipos"
+import "github.com/Barba-Tech-CO/gonfe/tipos"
 
 // ICMS agrupa as variações de tributação do ICMS sobre a prestação. Preencha
 // exatamente um dos campos; o escolhido determina o CST aplicável.

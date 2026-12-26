@@ -20,7 +20,7 @@ import (
 	"hash"
 	"io"
 
-	"github.com/sisgt-sistemas/gonfe/internal/pkcs12/internal/rc2"
+	"github.com/Barba-Tech-CO/gonfe/internal/pkcs12/internal/rc2"
 	"golang.org/x/crypto/pbkdf2"
 )
 

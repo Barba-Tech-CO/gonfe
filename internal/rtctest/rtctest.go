@@ -5,9 +5,9 @@ package rtctest
 import (
 	"encoding/base64"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // ChaveDFe devolve uma chave de CT-e válida de outra transportadora, com o número dado.

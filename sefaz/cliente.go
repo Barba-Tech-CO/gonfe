@@ -7,16 +7,16 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"github.com/sisgt-sistemas/gonfe/icpbrasil"
+	"github.com/Barba-Tech-CO/gonfe/icpbrasil"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // TimeoutPadrao é o tempo máximo de uma requisição quando nenhum outro é
@@ -160,7 +160,7 @@ func (c *Cliente) StatusServico(ctx context.Context) (*RetConsStatServ, error) {
 }
 
 // Autorizar envia um lote de notas assinadas para autorização. Monte o lote com
-// [github.com/sisgt-sistemas/gonfe/nfe.MontarLote].
+// [github.com/Barba-Tech-CO/gonfe/nfe.MontarLote].
 //
 // A resposta traz um recibo, no envio assíncrono, ou o protocolo da nota, no
 // síncrono. Um código de status de rejeição do lote vira erro; a rejeição de

@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
-	"github.com/sisgt-sistemas/gonfe/xmldsig"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/xmldsig"
 )
 
 // notaExemplo monta uma NF-e de venda com dois itens, tributação normal e

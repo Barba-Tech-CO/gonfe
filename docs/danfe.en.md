@@ -1,6 +1,6 @@
 # Auxiliary documents as PDF
 
-The [`danfe`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/danfe) package
+The [`danfe`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/danfe) package
 generates the six auxiliary documents as PDFs.
 
 | Auxiliary document | Fiscal document | Function | Format |

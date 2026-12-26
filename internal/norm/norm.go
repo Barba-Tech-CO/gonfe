@@ -23,7 +23,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 var (

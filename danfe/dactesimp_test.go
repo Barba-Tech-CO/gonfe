@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/ctesimp"
-	"github.com/sisgt-sistemas/gonfe/danfe"
-	"github.com/sisgt-sistemas/gonfe/internal/certtest"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/ctesimp"
+	"github.com/Barba-Tech-CO/gonfe/danfe"
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 func chaveNFeSimp(numero int) string {

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
-	"github.com/sisgt-sistemas/gonfe/dfe"
-	"github.com/sisgt-sistemas/gonfe/evento"
-	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/dfe"
+	"github.com/Barba-Tech-CO/gonfe/evento"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
 )
 
 const chaveExemplo = "43260312345678000195550010000012341876543211"

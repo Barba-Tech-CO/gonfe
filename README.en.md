@@ -1,20 +1,20 @@
 # GoNFE
 
-[![CI](https://github.com/sisgt-sistemas/gonfe/actions/workflows/ci.yml/badge.svg)](https://github.com/sisgt-sistemas/gonfe/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/sisgt-sistemas/gonfe.svg)](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe)
-[![Go Report Card](https://goreportcard.com/badge/github.com/sisgt-sistemas/gonfe)](https://goreportcard.com/report/github.com/sisgt-sistemas/gonfe)
+[![CI](https://github.com/Barba-Tech-CO/gonfe/actions/workflows/ci.yml/badge.svg)](https://github.com/Barba-Tech-CO/gonfe/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Barba-Tech-CO/gonfe.svg)](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Barba-Tech-CO/gonfe)](https://goreportcard.com/report/github.com/Barba-Tech-CO/gonfe)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-> Fork of [mschunke/gonfe](https://github.com/mschunke/gonfe) (MIT license), maintained by SISGT Sistemas for its
-> TMS. Differences: the module path is `github.com/sisgt-sistemas/gonfe`, and the [`xsd`](xsd) package validates the
-> documents against the official schemas in tests.
+> Fork of [mschunke/gonfe](https://github.com/mschunke/gonfe) (MIT), based on version 1.8.0 published by SISGT Sistemas
+> (`github.com/sisgt-sistemas/gonfe`, also MIT). Maintained by Barba Tech. The module path is
+> `github.com/Barba-Tech-CO/gonfe`. NF-e has no IBS and CBS fields yet.
 
 A Go library for issuing Brazilian electronic fiscal documents, following the
 standards published by the Receita Federal and the state tax authorities
 (SEFAZ).
 
 **Documentation:** [docs/](docs/index.en.md) ·
-**API reference:** <https://pkg.go.dev/github.com/sisgt-sistemas/gonfe> ·
+**API reference:** <https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe> ·
 **For LLMs and agents:** [llms.txt](llms.txt) (Portuguese) ·
 **Em português:** [README.md](README.md)
 
@@ -60,7 +60,7 @@ and printed.
 ## Installation
 
 ```bash
-go get github.com/sisgt-sistemas/gonfe
+go get github.com/Barba-Tech-CO/gonfe
 ```
 
 Requires Go 1.26 or newer.
@@ -75,11 +75,11 @@ import (
 	"log"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/certificado"
-	"github.com/sisgt-sistemas/gonfe/nfe"
-	"github.com/sisgt-sistemas/gonfe/sefaz"
-	"github.com/sisgt-sistemas/gonfe/tipos"
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/certificado"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/sefaz"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 func main() {
@@ -177,24 +177,24 @@ canc, _ := evento.NovoCancelamento(evento.DadosCancelamento{
 
 | Package | Responsibility |
 | --- | --- |
-| [`nfe`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/nfe) | Layout 4.00 data model, totals, validation, batch and `nfeProc` assembly |
-| [`nfce`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/nfce) | Version 2 QR Code and NFC-e lookup URLs |
-| [`evento`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/evento) | Cancellation, letter of correction, recipient acknowledgement and voiding |
-| [`cte`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/cte) | Bill of lading model 57, layout 4.00 |
-| [`cteos`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/cteos) | CT-e Outros Serviços model 67: passengers, valuables and excess baggage |
-| [`ctesimp`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/ctesimp) | CT-e Simplificado (model 57): several deliveries for one payer in one document |
-| [`mdfe`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/mdfe) | Freight manifest model 58, with trip close-out |
-| [`danfe`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/danfe) | DANFE, NFC-e receipt, DACTE, DACTE OS, Simplificado DACTE and DAMDFE as PDF |
-| [`dfe`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/dfe) | DF-e distribution: documents of interest to a CNPJ |
-| [`sefaz`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/sefaz) | Endpoints by state, SOAP 1.2 client with mutual TLS, and operations |
-| [`xmldsig`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/xmldsig) | Signing and verification in the SEFAZ profile |
-| [`certificado`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/certificado) | A1 certificates in PKCS#12, with ICP-Brasil OID extraction |
-| [`chave`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/chave) | The 44-digit access key |
-| [`tipos`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/tipos) | Fixed-point decimal, date and datetime from the layout |
-| [`validacao`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/validacao) | CPF, CNPJ (including alphanumeric) and state registration format |
-| [`uf`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/uf) | IBGE codes, names and time zones |
-| [`icpbrasil`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/icpbrasil) | ICP-Brasil roots the SEFAZ connection trusts |
-| [`xsd`](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe/xsd) | Validation against the official schemas, through `xmllint` |
+| [`nfe`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/nfe) | Layout 4.00 data model, totals, validation, batch and `nfeProc` assembly |
+| [`nfce`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/nfce) | Version 2 QR Code and NFC-e lookup URLs |
+| [`evento`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/evento) | Cancellation, letter of correction, recipient acknowledgement and voiding |
+| [`cte`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/cte) | Bill of lading model 57, layout 4.00 |
+| [`cteos`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/cteos) | CT-e Outros Serviços model 67: passengers, valuables and excess baggage |
+| [`ctesimp`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/ctesimp) | CT-e Simplificado (model 57): several deliveries for one payer in one document |
+| [`mdfe`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/mdfe) | Freight manifest model 58, with trip close-out |
+| [`danfe`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/danfe) | DANFE, NFC-e receipt, DACTE, DACTE OS, Simplificado DACTE and DAMDFE as PDF |
+| [`dfe`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/dfe) | DF-e distribution: documents of interest to a CNPJ |
+| [`sefaz`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/sefaz) | Endpoints by state, SOAP 1.2 client with mutual TLS, and operations |
+| [`xmldsig`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/xmldsig) | Signing and verification in the SEFAZ profile |
+| [`certificado`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/certificado) | A1 certificates in PKCS#12, with ICP-Brasil OID extraction |
+| [`chave`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/chave) | The 44-digit access key |
+| [`tipos`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/tipos) | Fixed-point decimal, date and datetime from the layout |
+| [`validacao`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/validacao) | CPF, CNPJ (including alphanumeric) and state registration format |
+| [`uf`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/uf) | IBGE codes, names and time zones |
+| [`icpbrasil`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/icpbrasil) | ICP-Brasil roots the SEFAZ connection trusts |
+| [`xsd`](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe/xsd) | Validation against the official schemas, through `xmllint` |
 
 ## Before using in production
 

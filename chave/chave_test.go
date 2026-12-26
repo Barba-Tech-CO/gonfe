@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/chave"
 )
 
 // chaveExemplo é montada campo a campo e tem o dígito verificador conferido à

@@ -3,8 +3,8 @@ package danfe
 import (
 	"fmt"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
 )
 
 // Duas meias folhas cabem num A4 em retrato: 2 × 148 mm de altura, e o A4 tem 297. Cada uma vai em tamanho real, no

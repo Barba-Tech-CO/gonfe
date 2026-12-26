@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/cte"
-	"github.com/sisgt-sistemas/gonfe/cteos"
-	"github.com/sisgt-sistemas/gonfe/internal/pdf"
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/cte"
+	"github.com/Barba-Tech-CO/gonfe/cteos"
+	"github.com/Barba-Tech-CO/gonfe/internal/pdf"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // GerarDACTEOS produz o documento auxiliar a partir do XML de distribuição do

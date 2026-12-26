@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/dfe"
-	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/dfe"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
 )
 
 // IntervaloEntreConsultasDFe é a espera recomendada entre duas chamadas

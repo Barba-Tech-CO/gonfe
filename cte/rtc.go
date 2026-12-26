@@ -1,6 +1,6 @@
 package cte
 
-import "github.com/sisgt-sistemas/gonfe/tipos"
+import "github.com/Barba-Tech-CO/gonfe/tipos"
 
 // Grupos da reforma tributária do consumo (RTC) no leiaute 4.00, pelo esquema da NT 2026.004 RTC. Valem para o CT-e,
 // o CT-e OS e o CT-e Simplificado. A biblioteca carrega os valores que quem emite calcula e confere a coerência entre

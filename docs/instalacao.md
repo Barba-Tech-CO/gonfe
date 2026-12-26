@@ -14,7 +14,7 @@ biblioteca não usa CGO.
 ## Adicionando ao projeto
 
 ```bash
-go get github.com/sisgt-sistemas/gonfe
+go get github.com/Barba-Tech-CO/gonfe
 ```
 
 Isso traz também as duas dependências externas, em Go puro:
@@ -29,7 +29,7 @@ serviço da sua SEFAZ. Essa chamada exercita o carregamento do certificado, a
 autenticação mútua TLS e o endereço do serviço, tudo de uma vez:
 
 ```bash
-go run github.com/sisgt-sistemas/gonfe/exemplos/status-servico@latest \
+go run github.com/Barba-Tech-CO/gonfe/exemplos/status-servico@latest \
   -cert ./certificado.pfx -uf RS
 ```
 

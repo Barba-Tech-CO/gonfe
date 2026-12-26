@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // ErrDocumentoInvalido é a base dos erros devolvidos por este pacote.

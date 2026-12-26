@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/mdfe"
 )
 
 // O Preparar põe o QR Code da emissão normal com a chave atual: refeito quando o número muda, e válido para o Validar.

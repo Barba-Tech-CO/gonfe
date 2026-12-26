@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/Barba-Tech-CO/gonfe/chave"
 )
 
 // URLQRCode é o endereço da consulta pelo QR Code do DAMDFE. É o mesmo em produção e em homologação, e a consulta

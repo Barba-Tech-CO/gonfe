@@ -1,7 +1,7 @@
 # Packages
 
 The complete API reference is on
-[pkg.go.dev](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe). This page describes
+[pkg.go.dev](https://pkg.go.dev/github.com/Barba-Tech-CO/gonfe). This page describes
 how responsibilities are divided and how the packages relate to one another.
 
 ## The map
@@ -237,5 +237,5 @@ Not importable from outside the module, but worth knowing they exist:
 Compatibility has followed the usual Go rules since 1.0: no breaking changes
 within the same major version. What the layout forces out stays, marked
 `Deprecated`, and `Validar` rejects it. Every change is in the
-[CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md),
+[CHANGELOG](https://github.com/Barba-Tech-CO/gonfe/blob/main/CHANGELOG.md),
 with the technical note behind it; read it before upgrading.

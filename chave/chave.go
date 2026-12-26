@@ -25,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/Barba-Tech-CO/gonfe/uf"
 )
 
 // Tamanho é a quantidade de dígitos de uma chave de acesso completa.

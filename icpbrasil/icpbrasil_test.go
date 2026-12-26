@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/icpbrasil"
+	"github.com/Barba-Tech-CO/gonfe/icpbrasil"
 )
 
 // As raízes embutidas são exatamente as conferidas no repositório do ITI (README.md): trocar um arquivo sem

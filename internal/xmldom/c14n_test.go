@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sisgt-sistemas/gonfe/internal/xmldom"
+	"github.com/Barba-Tech-CO/gonfe/internal/xmldom"
 )
 
 func canonicalizar(t *testing.T, entrada string) string {

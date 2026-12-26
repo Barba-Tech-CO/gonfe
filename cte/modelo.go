@@ -3,7 +3,7 @@ package cte
 import (
 	"encoding/xml"
 
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // CTe é o documento completo, correspondente ao elemento raiz <CTe>.

@@ -488,7 +488,7 @@ transmissão.
 | DACTE (A4, meia folha, dois por A4), DACTE OS, DAMDFE e comprovante de evento do CT-e | Local — veja [Documentos auxiliares](danfe.md) |
 
 A mesma tabela, com as receitas de cada fluxo, está no
-[llms.txt](https://github.com/sisgt-sistemas/gonfe/blob/main/llms.txt).
+[llms.txt](https://github.com/Barba-Tech-CO/gonfe/blob/main/llms.txt).
 
 !!! warning "Endereços dos serviços"
 

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/sisgt-sistemas/gonfe/evento"
-	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/evento"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
 )
 
 // Tipos de resposta dos serviços de evento e de inutilização, reexportados do

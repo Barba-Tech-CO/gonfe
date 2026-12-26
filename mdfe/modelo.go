@@ -19,7 +19,7 @@ package mdfe
 import (
 	"encoding/xml"
 
-	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
 // Versao é a versão do leiaute implementada por este pacote.
