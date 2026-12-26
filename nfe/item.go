@@ -15,6 +15,14 @@ type Det struct {
 	InfAdProd string `xml:"infAdProd,omitempty"`
 	// ObsItem são observações de uso livre no item.
 	ObsItem *ObsItem `xml:"obsItem,omitempty"`
+	// VItem é o valor total do item (regra VB01-10 da NT 2025.002). Informe-o em todos os itens para que
+	// [NFe.CalcularTotais] some o vNFTot.
+	VItem *tipos.Decimal `xml:"vItem,omitempty" dec:"2"`
+	// DFeReferenciado são os documentos que o item referencia, até 99. A venda de bem móvel usado aponta aqui a nota
+	// da compra.
+	DFeReferenciado []DFeReferenciado `xml:"DFeReferenciado,omitempty"`
+	// GPagAntecipado são as notas de antecipação de pagamento que o item abate.
+	GPagAntecipado *PagAntecipado `xml:"gPagAntecipado,omitempty"`
 }
 
 // Prod é o grupo I: descrição do produto ou serviço do item.
@@ -37,6 +45,8 @@ type Prod struct {
 	CNPJFab string `xml:"CNPJFab,omitempty" norm:"alnum"`
 	// CBenef é o código de benefício fiscal na UF.
 	CBenef string `xml:"cBenef,omitempty"`
+	// TpCredPresIBSZFM é a classificação para a subapuração do IBS na Zona Franca de Manaus.
+	TpCredPresIBSZFM string `xml:"tpCredPresIBSZFM,omitempty"`
 	// EXTIPI é o código da exceção da TIPI.
 	EXTIPI string `xml:"EXTIPI,omitempty" norm:"num"`
 	// CFOP é o Código Fiscal de Operações e Prestações.
@@ -68,6 +78,10 @@ type Prod struct {
 	VOutro *tipos.Decimal `xml:"vOutro,omitempty" dec:"2"`
 	// IndTot informa se o valor do item compõe o total da nota.
 	IndTot IndicadorTotal `xml:"indTot"`
+	// IndBemMovelUsado indica o fornecimento de bem móvel usado.
+	IndBemMovelUsado BemUsado `xml:"indBemMovelUsado,omitempty"`
+	// CAtivSN é o código de atividade do Simples Nacional.
+	CAtivSN AtividadeSN `xml:"cAtivSN,omitempty"`
 	// DI lista as declarações de importação do item.
 	DI []DI `xml:"DI,omitempty"`
 	// DetExport detalha a exportação do item.
@@ -91,6 +105,8 @@ type Prod struct {
 	Comb *Comb `xml:"comb,omitempty"`
 	// NRECOPI é o número do registro no RECOPI, para venda de papel imune.
 	NRECOPI string `xml:"nRECOPI,omitempty" norm:"num"`
+	// IdentProd identifica o produto: o RENAVAM do carro usado, o IMEI do celular, o número de série.
+	IdentProd *IdentProd `xml:"identProd,omitempty"`
 }
 
 // DI é a declaração de importação vinculada ao item.

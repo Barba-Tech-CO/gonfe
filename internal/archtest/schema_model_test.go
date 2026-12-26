@@ -14,6 +14,7 @@ import (
 	"github.com/Barba-Tech-CO/gonfe/cteos"
 	"github.com/Barba-Tech-CO/gonfe/ctesimp"
 	"github.com/Barba-Tech-CO/gonfe/mdfe"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
 )
 
 // O modelo de cada documento espelha o esquema oficial: cada caminho de elemento e de atributo que o esquema admite,
@@ -49,6 +50,10 @@ type modalDoEsquema struct {
 // Os motivos das exceções.
 const (
 	assinatura = "a assinatura é inserida pelo xmldsig ao assinar"
+	foraDoUso  = "a modelar na NF-e: agropecuária, obras, PAA, Nota Fiscal Fácil e pagamento vinculado"
+	notaDebito = "a modelar na NF-e: notas de débito e de crédito (finNFe 5 e 6)"
+	monofasico = "a modelar na NF-e: tributação monofásica de combustíveis"
+	faltaNaNFe = "a modelar na NF-e"
 	aModelar   = "a modelar (tms#116)"
 	comoLista  = "a modelar como lista (tms#116): mudar o tipo quebra a API da v1"
 	naDCe      = "entra com a DC-e (tms#114)"
@@ -102,6 +107,28 @@ func outrosModais(infModal string, modais ...string) []string {
 func raizesDosEsquemas() []raizDoEsquema {
 	modaisCTe := []string{"aereo", "aquav", "ferrov", "duto", "multimodal"}
 	return []raizDoEsquema{
+		{
+			nome: "NF-e", esquema: "nfe/nfe_v4.00.xsd", elemento: "NFe", modelo: reflect.TypeFor[nfe.NFe](),
+			semCampo: juntarExcecoes(
+				map[string]string{"NFe/Signature": assinatura},
+				faltas(foraDoUso, "NFe/infNFe", "agropecuario", "infPAA", "infSolicNFF", "gPgtoVinc", "det/prod/infProdNFF",
+					"det/prod/infProdEmb", "emit/gContranotaPR", "dest/cCIBObra", "det/prod/nDPI"),
+				faltas(notaDebito, "NFe/infNFe", "ide/tpNFDebito", "ide/tpNFCredito", "ide/gPagAntecipado"),
+				faltas(monofasico, "NFe/infNFe", "det/imposto/IBSCBS/gIBSCBSMono", "total/IBSCBSTot/gMono",
+					"total/ICMSTot/qBCMono", "total/ICMSTot/vICMSMono", "total/ICMSTot/qBCMonoReten",
+					"total/ICMSTot/vICMSMonoReten", "total/ICMSTot/qBCMonoRet", "total/ICMSTot/vICMSMonoRet"),
+				faltas(monofasico, "NFe/infNFe/det/imposto/ICMS", "ICMS02", "ICMS15", "ICMS53", "ICMS61"),
+				faltas(faltaNaNFe, "NFe/infNFe", "emit/gIdentificacaoAdicional", "dest/gIdentificacaoAdicional",
+					"total/vProdLiqTot"),
+				faltas(faltaNaNFe, "NFe/infNFe/det/prod", "DI/CPF", "cBarra", "cBarraTrib", "gCred", "vProdLiq", "vUnComLiq"),
+				faltas(faltaNaNFe, "NFe/infNFe/det/imposto/ICMS", "ICMS10/motDesICMSST", "ICMS10/vICMSSTDeson",
+					"ICMS51/cBenefRBC", "ICMS51/pFCPDif", "ICMS51/vFCPDif", "ICMS51/vFCPEfet", "ICMS70/motDesICMSST",
+					"ICMS70/vICMSSTDeson", "ICMS90/cBenefRBC", "ICMS90/motDesICMSST", "ICMS90/pDif", "ICMS90/pFCPDif",
+					"ICMS90/vFCPDif", "ICMS90/vFCPEfet", "ICMS90/vICMSDif", "ICMS90/vICMSOp", "ICMS90/vICMSSTDeson",
+					"ICMSPart/indDeduzDeson", "ICMSPart/motDesICMS", "ICMSPart/pFCPST", "ICMSPart/vBCFCPST",
+					"ICMSPart/vFCPST", "ICMSPart/vICMSDeson", "ICMSPrevistoPagtoAntecip"),
+			),
+		},
 		{
 			nome: "CT-e", esquema: "cte/cte_v4.00.xsd", elemento: "CTe", modelo: reflect.TypeFor[cte.CTe](),
 			modais:       []modalDoEsquema{{"cte/cteModalRodoviario_v4.00.xsd", "rodo"}},

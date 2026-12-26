@@ -59,6 +59,7 @@ func (n *NFe) Validar() error {
 	e = append(e, n.validarIde()...)
 	e = append(e, n.validarEmitente()...)
 	e = append(e, n.validarDestinatario()...)
+	e = append(e, n.validarRTC()...)
 	e = append(e, n.validarItens()...)
 	e = append(e, n.validarTotais()...)
 	e = append(e, n.validarPagamento()...)
@@ -352,6 +353,7 @@ func (n *NFe) validarItens() Erros {
 			e = append(e, erro(campo+".imposto.ICMS", "o grupo ICMS está presente mas nenhuma variação foi preenchida"))
 		}
 		e = append(e, validarPISCOFINS(campo, &det.Imposto)...)
+		e = append(e, n.validarItemRTC(campo, det)...)
 	}
 	return e
 }
@@ -414,6 +416,8 @@ func (n *NFe) validarTotais() Erros {
 	conferir("vCOFINS", informado.VCOFINS, calculado.VCOFINS)
 	conferir("vNF", informado.VNF, calculado.VNF)
 
+	e = append(e, validarTotaisRTC(&n.InfNFe.Total, &copia.InfNFe.Total)...)
+
 	if informado.VNF.Negativo() {
 		e = append(e, erro("total.ICMSTot.vNF", "o valor total da nota não pode ser negativo"))
 	}
@@ -448,12 +452,15 @@ func (n *NFe) validarPagamento() Erros {
 	if len(pag.DetPag) == 1 && pag.DetPag[0].TPag == PagamentoSemPagamento {
 		return e
 	}
-	esperado := n.InfNFe.Total.ICMSTot.VNF
+	esperado, nome := n.InfNFe.Total.ICMSTot.VNF, "vNF"
+	if v := n.InfNFe.Total.VNFTot; v != nil {
+		esperado, nome = *v, "vNFTot"
+	}
 	if pag.VTroco != nil {
 		esperado = esperado.Somar(*pag.VTroco)
 	}
 	if soma.Subtrair(esperado).Abs().Comparar(ToleranciaCentavos) > 0 {
-		e = append(e, erro("pag", "a soma dos pagamentos é %s; esperado %s (vNF mais o troco)", soma, esperado))
+		e = append(e, erro("pag", "a soma dos pagamentos é %s; esperado %s (%s mais o troco)", soma, esperado, nome))
 	}
 	return e
 }

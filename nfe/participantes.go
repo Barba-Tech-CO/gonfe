@@ -24,6 +24,10 @@ type Emit struct {
 	CNAE string `xml:"CNAE,omitempty" norm:"num"`
 	// CRT é o código de regime tributário.
 	CRT RegimeTributario `xml:"CRT"`
+	// TpRegimeIBSCBS é o regime de apuração do IBS e da CBS, só quando difere do que o CRT indica.
+	TpRegimeIBSCBS RegimeIBSCBS `xml:"tpRegimeIBSCBS,omitempty"`
+	// ISUFEmit é a inscrição do emitente na SUFRAMA.
+	ISUFEmit string `xml:"ISUFEmit,omitempty" norm:"num"`
 }
 
 // Endereco é o grupo de endereço do emitente e do destinatário.

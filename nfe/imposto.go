@@ -21,6 +21,11 @@ type Imposto struct {
 	COFINS     *COFINS     `xml:"COFINS,omitempty"`
 	COFINSST   *COFINSST   `xml:"COFINSST,omitempty"`
 	ICMSUFDest *ICMSUFDest `xml:"ICMSUFDest,omitempty"`
+
+	// IS é o Imposto Seletivo.
+	IS *IS `xml:"IS,omitempty"`
+	// IBSCBS é o IBS e a CBS.
+	IBSCBS *IBSCBS `xml:"IBSCBS,omitempty"`
 }
 
 // ICMS agrupa as variações de tributação do ICMS. Exatamente um dos campos deve

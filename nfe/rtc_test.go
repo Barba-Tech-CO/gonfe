@@ -1,0 +1,303 @@
+package nfe_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
+	"github.com/Barba-Tech-CO/gonfe/nfe"
+	"github.com/Barba-Tech-CO/gonfe/tipos"
+	"github.com/Barba-Tech-CO/gonfe/xsd"
+)
+
+// As classificações (CST, cClassTrib), os CFOP e as alíquotas dos exemplos provam o leiaute; não são orientação fiscal.
+
+const chaveDaCompra = "43260312345678000195550010000000571102030403"
+
+// ibscbs é o grupo com IBS da UF de 0,1% e CBS de 0,9% (as alíquotas de teste de 2026) sobre a base.
+func ibscbs(base string) *nfe.IBSCBS {
+	bc := tipos.D(base)
+	vIBS, vCBS := bc.Percentual(tipos.D("0.10"), 2), bc.Percentual(tipos.D("0.90"), 2)
+	return &nfe.IBSCBS{CST: "000", CClassTrib: "000001", GIBSCBS: &nfe.GIBSCBS{
+		VBC:     bc,
+		GIBSUF:  nfe.IBSUF{PIBSUF: tipos.D("0.10"), VIBSUF: vIBS},
+		GIBSMun: nfe.IBSMun{PIBSMun: tipos.D("0"), VIBSMun: tipos.D("0")},
+		VIBS:    vIBS,
+		GCBS:    nfe.CBS{PCBS: tipos.D("0.90"), VCBS: vCBS},
+	}}
+}
+
+// carroUsado é a nota de um item: um carro usado de 50 mil reais.
+func carroUsado() *nfe.NFe {
+	n := notaExemplo()
+	valor := tipos.D("50000.00")
+	det := itemComICMS("CAR-1", "AUTOMOVEL USADO", "87032310", "5102", tipos.D("1"), valor, valor, tipos.D("0"))
+	det.Prod.IndBemMovelUsado = nfe.BemMovelUsado
+	det.VItem = tipos.Ptr(valor)
+	n.InfNFe.Det = []nfe.Det{det}
+	n.InfNFe.Pag.DetPag[0].VPag = valor
+	return n
+}
+
+// compraDeUsado é a entrada do carro comprado de pessoa física, com o crédito presumido 04 (aquisição de bens móveis
+// usados) e o RENAVAM.
+func compraDeUsado() *nfe.NFe {
+	n := carroUsado()
+	n.InfNFe.Ide.TpNF = nfe.Entrada
+	n.InfNFe.Ide.NatOp = "COMPRA PARA REVENDA"
+	n.InfNFe.Dest.CNPJ, n.InfNFe.Dest.CPF = "", "52998224725"
+	det := &n.InfNFe.Det[0]
+	det.Prod.CFOP = "1102"
+	det.Prod.IdentProd = &nfe.IdentProd{
+		TpIdentProd: nfe.IdentRENAVAM, CIdentProd: "12345678900", IndAutomotor: "1",
+	}
+	det.Imposto.IBSCBS = ibscbs("50000.00")
+	det.Imposto.IBSCBS.GCredPresOper = &nfe.CredPresOper{
+		VBCCredPres: tipos.D("50000.00"), CCredPres: nfe.CredPresBemMovelUsado,
+		GIBSCredPres: &nfe.CredPres{PCredPres: tipos.D("0.10"), VCredPres: tipos.Ptr(tipos.D("50.00"))},
+		GCBSCredPres: &nfe.CredPres{PCredPres: tipos.D("0.90"), VCredPres: tipos.Ptr(tipos.D("450.00"))},
+	}
+	return n
+}
+
+// vendaDeUsado é a saída do carro por loja do Simples Nacional sem o regime regular do IBS e da CBS (NT 2026.005,
+// item 2.3): sem gIBSCBS, com gTribSN e com a nota de compra referenciada no item.
+func vendaDeUsado() *nfe.NFe {
+	n := carroUsado()
+	n.InfNFe.Emit.CRT = nfe.SimplesNacional
+	det := &n.InfNFe.Det[0]
+	det.Prod.CAtivSN = nfe.AtivSNRevenda
+	det.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 1}}
+	det.Imposto.ICMS = &nfe.ICMS{ICMSSN102: &nfe.ICMSSN102{Orig: nfe.OrigemNacional, CSOSN: "102"}}
+	det.Imposto.IBSCBS = &nfe.IBSCBS{CST: "000", CClassTrib: "000001", GTribSN: &nfe.TribSN{
+		GIBSSN: &nfe.IBSSN{PIBSSN: tipos.D("0.10"), VIBSSN: tipos.D("50.00")},
+		GCBSSN: nfe.CBSSN{PCBSSN: tipos.D("0.90"), VCBSSN: tipos.D("450.00")},
+	}}
+	return n
+}
+
+// notaCompleta preenche os grupos opcionais da reforma, para o esquema conferir a ordem e as casas de cada um.
+func notaCompleta() *nfe.NFe {
+	n := notaExemplo()
+	n.InfNFe.Ide.DPrevEntrega = tipos.Ptr(tipos.DeTempo(tipos.DH("2026-03-10T10:00:00-03:00").Time))
+	n.InfNFe.Ide.CMunFGIBS = 4314902
+	n.InfNFe.Ide.CIndOp = "010101"
+	n.InfNFe.Ide.GCompraGov = &nfe.CompraGov{TpEnteGov: "2", PRedutor: tipos.D("0"), TpOperGov: "2", RefDFeAnt: []string{chaveDaCompra}}
+	n.InfNFe.Emit.ISUFEmit = "123456789"
+
+	g := ibscbs("25.00")
+	g.IndDoacao = "1"
+	dif := func() *nfe.Diferimento { return &nfe.Diferimento{PDif: tipos.D("10"), VDif: tipos.D("0.01")} }
+	dev := func() *nfe.DevTributo {
+		return &nfe.DevTributo{PDevTrib: tipos.Ptr(tipos.D("5")), VDevTrib: tipos.D("0.02")}
+	}
+	red := func() *nfe.Reducao { return &nfe.Reducao{PRedAliq: tipos.D("0"), PAliqEfet: tipos.D("0.10")} }
+	t := g.GIBSCBS
+	t.GRedBC = &nfe.RedBC{VRedBCIBS: tipos.Ptr(tipos.D("1.00")), VRedBCCBS: tipos.Ptr(tipos.D("2.00"))}
+	t.GIBSUF.GDif, t.GIBSUF.GDevTrib, t.GIBSUF.GRed = dif(), dev(), red()
+	t.GIBSMun.GDif, t.GIBSMun.GDevTrib, t.GIBSMun.GRed = dif(), dev(), red()
+	t.GCBS.IndTransicao408 = "1"
+	t.GCBS.GDif, t.GCBS.GDevTrib, t.GCBS.GRed = dif(), dev(), red()
+	t.GCBS.GALCZFMCBS = &nfe.ALCZFMCBS{TpALCZFMCBS: "1", NProcSuframa: "12345678", PAliqEfetRegCBS: tipos.D("0.9"), VTribRegCBS: tipos.D("0.23")}
+	t.GTribRegular = &nfe.TribRegular{CSTReg: "000", CClassTribReg: "000001"}
+	t.GTribCompraGov = &nfe.TribCompraGov{PAliqCBS: tipos.D("0.9"), VTribCBS: tipos.D("0.23")}
+	g.GEstornoCred = &nfe.EstornoCred{VIBSEstCred: tipos.D("0.03"), VCBSEstCred: tipos.D("0.04"),
+		DPerda: tipos.Ptr(tipos.DeTempo(tipos.DH("2026-03-01T10:00:00-03:00").Time))}
+	g.GCredPresIBSZFM = &nfe.CredPresIBSZFM{CompetApur: "2026-03", TpCredPresIBSZFM: "1", VCredPresIBSZFM: tipos.D("0.05")}
+
+	a, b := &n.InfNFe.Det[0], &n.InfNFe.Det[1]
+	a.Imposto.IBSCBS = g
+	a.Imposto.IS = &nfe.IS{CSTIS: "000", CClassTribIS: "000001", VBCIS: tipos.Ptr(tipos.D("25.00")), PIS: tipos.Ptr(tipos.D("1")),
+		AdRemIS: tipos.Ptr(tipos.D("0")), UTrib: "UN", QTrib: tipos.Ptr(tipos.D("10")), VIS: tipos.Ptr(tipos.D("0.25"))}
+	a.Prod.IndBemMovelUsado = nfe.BemDeCapitalUsado
+	a.Prod.TpCredPresIBSZFM = "1"
+	a.VItem = tipos.Ptr(tipos.D("25.00"))
+	a.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 2, IndRefPerda: "1"}}
+	a.GPagAntecipado = &nfe.PagAntecipado{GRefNFe: []nfe.RefPagAntecipado{{RefNFe: chaveDaCompra}}}
+	b.Imposto.IBSCBS = ibscbs("74.70")
+	b.VItem = tipos.Ptr(tipos.D("74.70"))
+	return n
+}
+
+// Cada exemplo, assinado, passa no esquema oficial (010i, NT 2025.002 v1.60) e no Validar.
+func TestReformaPassaNoEsquema(t *testing.T) {
+	transferencia := notaExemplo()
+	transferencia.InfNFe.Det[0].Imposto.IBSCBS = &nfe.IBSCBS{CST: "800", CClassTrib: "800001",
+		GTransfCred: &nfe.TransfCred{CompetApur: "2026-03", VIBS: tipos.D("1.00"), VCBS: tipos.D("2.00")}}
+	transferencia.InfNFe.Det[1].Imposto.IBSCBS = &nfe.IBSCBS{CST: "811", CClassTrib: "811001",
+		GAjusteCompet: &nfe.AjusteCompet{CompetApur: "2026-03", VIBS: tipos.D("1.00"), VCBS: tipos.D("2.00")}}
+
+	for nome, n := range map[string]*nfe.NFe{
+		"sem a reforma": notaExemplo(), "compra de usado": compraDeUsado(), "venda de usado": vendaDeUsado(),
+		"todos os grupos": notaCompleta(), "transferência e ajuste": transferencia,
+	} {
+		t.Run(nome, func(t *testing.T) {
+			assinado, err := n.AssinarCom(certtest.MustGerar(certtest.Opcoes{CNPJ: n.InfNFe.Emit.CNPJ}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := n.Validar(); err != nil {
+				t.Errorf("Validar recusou: %v", err)
+			}
+			err = xsd.Validar(assinado, xsd.NFe)
+			if errors.Is(err, xsd.ErrSemXmllint) {
+				t.Skip(err)
+			}
+			if err != nil {
+				t.Errorf("o esquema recusou: %v", err)
+			}
+			lida, err := nfe.Ler(assinado)
+			if err != nil {
+				t.Fatal(err)
+			}
+			antes, _ := n.XML()
+			depois, err := lida.XML()
+			if err != nil || string(antes) != string(depois) {
+				t.Errorf("ler e escrever de novo mudou a nota: %v\n%s\n%s", err, antes, depois)
+			}
+		})
+	}
+}
+
+// Os totais são a soma dos itens (regras W33 a W60 da NT 2025.002 e W59i e W59j da NT 2026.005).
+func TestCalcularTotaisDaReforma(t *testing.T) {
+	casos := []struct {
+		nome        string
+		nota        *nfe.NFe
+		tem, naoTem []string
+	}{
+		{"sem a reforma", notaExemplo(), nil, []string{"<IBSCBSTot>", "<ISTot>", "<vNFTot>"}},
+		{"compra de usado", compraDeUsado(), []string{
+			"<vBCIBSCBS>50000.00</vBCIBSCBS>",
+			"<vIBSUF>50.00</vIBSUF></gIBSUF><gIBSMun><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSMun>0.00</vIBSMun></gIBSMun>" +
+				"<vIBS>50.00</vIBS><vCredPres>50.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gIBS>",
+			"<vCBS>450.00</vCBS><vCredPres>450.00</vCredPres>", "<vNFTot>50000.00</vNFTot>",
+		}, []string{"<gEstornoCred>", "<gTribSN>"}},
+		{"venda de usado no Simples", vendaDeUsado(), []string{
+			"<IBSCBSTot><vBCIBSCBS>0.00</vBCIBSCBS><gTribSN><vIBSSN>50.00</vIBSSN><vCBSSN>450.00</vCBSSN></gTribSN></IBSCBSTot>",
+		}, []string{"<gIBS>"}},
+		{"todos os grupos", notaCompleta(), []string{
+			"<ISTot><vIS>0.25</vIS></ISTot>", "<vBCIBSCBS>99.70</vBCIBSCBS>",
+			"<gIBSUF><vDif>0.01</vDif><vDevTrib>0.02</vDevTrib><vIBSUF>0.10</vIBSUF></gIBSUF>",
+			"<gEstornoCred><vIBSEstCred>0.03</vIBSEstCred><vCBSEstCred>0.04</vCBSEstCred></gEstornoCred>",
+			"<vNFTot>99.70</vNFTot>",
+		}, nil},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			// Duas vezes: o segundo cálculo não soma sobre o primeiro.
+			c.nota.CalcularTotais()
+			if err := c.nota.Preparar(); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := c.nota.XML()
+			if err != nil {
+				t.Fatal(err)
+			}
+			total := string(doc)[strings.Index(string(doc), "<total>"):]
+			for _, trecho := range c.tem {
+				if !strings.Contains(total, trecho) {
+					t.Errorf("falta %s em %s", trecho, total)
+				}
+			}
+			for _, trecho := range c.naoTem {
+				if strings.Contains(total, trecho) {
+					t.Errorf("sobra %s em %s", trecho, total)
+				}
+			}
+		})
+	}
+}
+
+// Sem o vItem em todos os itens não há como somar: o vNFTot que o chamador informou fica.
+func TestCalcularTotaisPreservaVNFTotSemVItem(t *testing.T) {
+	n := notaExemplo()
+	n.InfNFe.Total.VNFTot = tipos.Ptr(tipos.D("99.70"))
+	n.CalcularTotais()
+	if n.InfNFe.Total.VNFTot == nil {
+		t.Error("CalcularTotais apagou o vNFTot")
+	}
+}
+
+// Com o vNFTot informado, é ele que os pagamentos cobrem (regras YA03-10 e YA03-20 da NT 2025.002).
+func TestValidarPagamentoPeloVNFTot(t *testing.T) {
+	n := compraDeUsado()
+	n.InfNFe.Det[0].VItem = tipos.Ptr(tipos.D("50500.00"))
+	n.InfNFe.Pag.DetPag[0].VPag = tipos.D("50500.00")
+	if err := n.Preparar(); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Validar(); err != nil {
+		t.Errorf("Validar recusou o pagamento igual ao vNFTot: %v", err)
+	}
+	n.InfNFe.Pag.DetPag[0].VPag = tipos.D("50000.00")
+	if _, ok := camposComErro(t, n.Validar())["pag"]; !ok {
+		t.Error("Validar aceitou pagamento menor que o vNFTot")
+	}
+}
+
+func TestValidarReforma(t *testing.T) {
+	casos := []struct {
+		nome   string
+		nota   func() *nfe.NFe
+		quebra func(n *nfe.NFe, d *nfe.Det)
+		campo  string
+	}{
+		{"CST curto", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.CST = "00" }, "det[1].imposto.IBSCBS.CST"},
+		{"classificação curta", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.CClassTrib = "1" }, "det[1].imposto.IBSCBS.cClassTrib"},
+		{"vIBS diferente da soma", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.VIBS = tipos.D("9") }, "det[1].imposto.IBSCBS.gIBSCBS.vIBS"},
+		{"base negativa", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.VBC = tipos.D("-1") }, "det[1].imposto.IBSCBS.gIBSCBS.vBC"},
+		{"alíquota de mil", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.PCBS = tipos.D("1000") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.pCBS"},
+		{"dois grupos de tributação", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GTransfCred = &nfe.TransfCred{} }, "det[1].imposto.IBSCBS"},
+		{"crédito presumido sem valor", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GCredPresOper.GIBSCredPres.VCredPres = nil }, "det[1].imposto.IBSCBS.gCredPresOper.gIBSCredPres"},
+		{"crédito 04 sem bem usado", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.IndBemMovelUsado = "" }, "det[1].prod.indBemMovelUsado"},
+		{"crédito 04 sem identificação", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.IdentProd = nil }, "det[1].prod.identProd.tpIdentProd"},
+		{"RENAVAM sem número", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.IdentProd.CIdentProd = "" }, "det[1].prod.identProd.cIdentProd"},
+		{"identificação junto com veículo novo", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.VeicProd = &nfe.VeicProd{} }, "det[1].prod.identProd"},
+		{"bem usado 4", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.IndBemMovelUsado = "4" }, "det[1].prod.indBemMovelUsado"},
+		{"redução em bem que não é de capital", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) {
+			d.Imposto.IBSCBS.GIBSCBS.GRedBC = &nfe.RedBC{VRedBCIBS: tipos.Ptr(tipos.D("1"))}
+		}, "det[1].imposto.IBSCBS.gIBSCBS.gRedBC"},
+		{"bem de capital sem redução", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GRedBC = nil }, "det[1].imposto.IBSCBS.gIBSCBS.gRedBC"},
+		{"redução maior que a base", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) {
+			d.Imposto.IBSCBS.GIBSCBS.GRedBC.VRedBCCBS = tipos.Ptr(tipos.D("25.01"))
+		}, "det[1].imposto.IBSCBS.gIBSCBS.gRedBC.vRedBCCBS"},
+		{"venda de usado sem a nota de compra", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.DFeReferenciado = nil }, "det[1].DFeReferenciado"},
+		{"referência na nota e no item", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.NFref = []nfe.NFref{{RefNFe: chaveDaCompra}} }, "det[1].DFeReferenciado"},
+		{"estorno sem referência", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GEstornoCred = &nfe.EstornoCred{} }, "det[1].DFeReferenciado"},
+		{"chave referenciada curta", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.DFeReferenciado[0].ChaveAcesso = "123" }, "det[1].DFeReferenciado[0].chaveAcesso"},
+		{"Simples sem o código de atividade", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.CAtivSN = "" }, "det[1].prod.cAtivSN"},
+		{"regime normal com código de atividade", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.CAtivSN = nfe.AtivSNRevenda }, "det[1].prod.cAtivSN"},
+		{"Simples com gIBSCBS", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS = ibscbs("50000").GIBSCBS }, "det[1].imposto.IBSCBS.gIBSCBS"},
+		{"regime regular com gTribSN", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesComRegimeRegular }, "det[1].imposto.IBSCBS.gTribSN"},
+		{"MEI com IBSCBS", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.CRT = nfe.MEI }, "det[1].imposto.IBSCBS"},
+		{"regime 5", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = "5" }, "emit.tpRegimeIBSCBS"},
+		{"regime do Simples no regime normal", compraDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesComRegimeRegular }, "emit.tpRegimeIBSCBS"},
+		{"processo da SUFRAMA curto", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.GALCZFMCBS.NProcSuframa = "123" }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.gALCZFMCBS.nProcSuframa"},
+		{"bem usado na NFC-e", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.Mod = nfe.ModeloNFCe }, "det[1].prod.indBemMovelUsado"},
+		{"competência sem o traço", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GCredPresIBSZFM.CompetApur = "202603" }, "det[1].imposto.IBSCBS.gCredPresIBSZFM.competApur"},
+		{"IS sem valor", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IS.VIS = nil }, "det[1].imposto.IS"},
+		{"declaração com outro texto", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GCredPresOper.XDecPag = "pago" }, "det[1].imposto.IBSCBS.gCredPresOper.xDecPag"},
+		{"local da operação curto", compraDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.CIndOp = "1" }, "ide.cIndOp"},
+		{"ente governamental 9", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.GCompraGov.TpEnteGov = "9" }, "ide.gCompraGov.tpEnteGov"},
+		{"antecipação com chave curta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = "1" }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
+		{"total do IBS adulterado", compraDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.IBSCBSTot.GIBS.VIBS = tipos.D("1") }, "total.IBSCBSTot.gIBS.vIBS"},
+		{"total do Simples ausente", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.IBSCBSTot = nil }, "total.IBSCBSTot"},
+		{"total do IS ausente", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.ISTot = nil }, "total.ISTot"},
+		{"vNFTot adulterado", compraDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.VNFTot = tipos.Ptr(tipos.D("1")) }, "total.vNFTot"},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			n := c.nota()
+			if err := n.Preparar(); err != nil {
+				t.Fatal(err)
+			}
+			c.quebra(n, &n.InfNFe.Det[0])
+			campos := camposComErro(t, n.Validar())
+			if _, ok := campos[c.campo]; !ok {
+				t.Errorf("queria erro em %s; veio %v", c.campo, campos)
+			}
+		})
+	}
+}

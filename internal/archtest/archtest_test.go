@@ -82,7 +82,7 @@ func TestOnlyXSDRunsProcesses(t *testing.T) {
 }
 
 // schemaChecked são os pacotes de documento validados contra o esquema oficial: cada um tem teste que chama o xsd.
-var schemaChecked = []string{"cte", "cteos", "ctesimp", "mdfe"}
+var schemaChecked = []string{"cte", "cteos", "ctesimp", "mdfe", "nfe"}
 
 // TestEveryDocumentPassesTheSchema: todo documento validado contra o esquema tem teste que o confere com o xsd.
 // Tirar o teste não passa despercebido.

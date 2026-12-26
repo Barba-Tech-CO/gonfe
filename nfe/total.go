@@ -7,6 +7,12 @@ type Total struct {
 	ICMSTot  ICMSTot   `xml:"ICMSTot"`
 	ISSQNtot *ISSQNtot `xml:"ISSQNtot,omitempty"`
 	RetTrib  *RetTrib  `xml:"retTrib,omitempty"`
+	// ISTot é o total do Imposto Seletivo.
+	ISTot *ISTot `xml:"ISTot,omitempty"`
+	// IBSCBSTot são os totais do IBS e da CBS.
+	IBSCBSTot *IBSCBSTot `xml:"IBSCBSTot,omitempty"`
+	// VNFTot é a soma do vItem dos itens. Só é calculado quando todos os itens têm o vItem.
+	VNFTot *tipos.Decimal `xml:"vNFTot,omitempty" dec:"2"`
 }
 
 // ICMSTot consolida os valores de ICMS e os totais da nota. Todos os campos são
