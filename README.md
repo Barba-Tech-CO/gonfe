@@ -7,7 +7,8 @@
 
 > Fork de [mschunke/gonfe](https://github.com/mschunke/gonfe) (licença MIT), a partir da versão 1.8.0 publicada pela
 > SISGT Sistemas (`github.com/sisgt-sistemas/gonfe`, também MIT). Mantido pela Barba Tech. O módulo é
-> `github.com/Barba-Tech-CO/gonfe`. Na NF-e, os campos de IBS e CBS ainda não existem.
+> `github.com/Barba-Tech-CO/gonfe`. A NF-e tem os campos de IBS e CBS desta
+> versão em diante; falta autorizar uma nota com eles em homologação.
 
 Biblioteca em Go para emissão de documentos fiscais eletrônicos brasileiros,
 seguindo os padrões da Receita Federal e das Secretarias de Fazenda estaduais.

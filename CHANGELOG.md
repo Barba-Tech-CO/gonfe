@@ -5,6 +5,31 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Reforma tributária na NF-e e na NFC-e (NT 2025.002 v1.60 e NT 2026.005):
+  `Imposto.IBSCBS` e `Imposto.IS` por item, com redução de base, diferimento,
+  devolução, tributação regular, compra governamental, Simples Nacional
+  (`GTribSN`), estorno e crédito presumido; os totais `ISTot`, `IBSCBSTot` e
+  `VNFTot`, somados por `CalcularTotais`.
+- Bem móvel usado: `Prod.IndBemMovelUsado`, `Prod.IdentProd` (RENAVAM, IMEI,
+  número de série) e `Det.DFeReferenciado`, que aponta a nota da compra.
+- `Emit.TpRegimeIBSCBS`, `Emit.ISUFEmit`, `Prod.CAtivSN`,
+  `Prod.TpCredPresIBSZFM`, `Det.VItem`, `Det.GPagAntecipado`,
+  `Ide.DPrevEntrega`, `Ide.CMunFGIBS`, `Ide.CIndOp` e `Ide.GCompraGov`.
+- `xsd.NFe`: o esquema oficial da NF-e (pacote 010i v1.02) entra nos testes, e
+  o gate `TestModelFollowsTheSchema` passa a cobrir a NF-e.
+
+### Mudança de comportamento
+
+- Com o `VNFTot` informado, `Validar` compara os pagamentos com ele, e não com
+  o `VNF` (regras YA03-10 e YA03-20).
+
+### Falta
+
+- Tributação monofásica de combustíveis, notas de débito e de crédito, os
+  valores novos no DANFE e uma nota autorizada em homologação.
+
 ## [1.8.0] — 2026-11-14
 
 ### Adicionado

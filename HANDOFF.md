@@ -98,25 +98,21 @@ Não repita estas.
 
 Cada item traz por que importa, onde mexer e como se sabe que terminou.
 
-### 1. Reforma tributária — IBS, CBS e Imposto Seletivo
+### 1. Reforma tributária — o que falta na NF-e
 
-**Prioridade: crítica, antes de tudo o mais.** Não há uma única ocorrência de IBS
-ou CBS no código. A NT 2025.002 acrescentou o grupo `IBSCBS` ao leiaute da NF-e,
-e 2026 é o ano de transição.
+**Prioridade: crítica.** Os grupos do IBS, da CBS e do Imposto Seletivo existem
+(`nfe/rtc.go`, `nfe/rtc_totais.go`, `nfe/rtc_validar.go`) e passam no esquema
+oficial 010i v1.02. O leiaute continua `"4.00"`. Falta:
 
-**Antes de escrever código, confirme o estado atual.** Este handoff foi escrito
-por quem tem conhecimento até maio de 2026 e não sabe o cronograma de
-obrigatoriedade vigente. Comece pela NT vigente no Portal da NF-e e pela versão
-de leiaute que a sua UF está exigindo — pode já ser a 4.01.
+- autorizar em homologação uma nota com os grupos novos;
+- imprimir os valores no DANFE (`danfe/nfe.go` e `danfe/nfce.go`), depois de
+  conferir o que a regra oficial do DANFE pede;
+- a tributação monofásica de combustíveis (`gIBSCBSMono` e os ICMS 02, 15, 53 e
+  61);
+- as notas de débito e de crédito (`finNFe` 5 e 6).
 
-Onde mexe:
-
-- `nfe/imposto.go` — grupos novos por item, no padrão dos grupos de ICMS.
-- `nfe/modelo.go` — totais novos no grupo `total`.
-- `nfe/documento.go` — `CalcularTotais` precisa somar os tributos novos.
-- `nfe/validar.go` — regras de coerência.
-- `danfe/nfe.go` e `danfe/nfce.go` — há campos novos a imprimir.
-- `gonfe.go` — `VersaoLeiaute` deixa de ser `"4.00"`.
+A lista completa do que o modelo não tem, com o motivo, está em
+`internal/archtest/schema_model_test.go`.
 
 Pronto quando: uma nota com os grupos novos é aceita em homologação na sua UF, e
 o DANFE mostra os valores.

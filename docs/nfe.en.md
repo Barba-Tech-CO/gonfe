@@ -147,6 +147,42 @@ imposto.ISSQN = &nfe.ISSQN{
 ISSQN items feed the `ISSQNtot` group rather than `vProd` in `ICMSTot`; the
 service value enters `vNF` through the `vServ` component.
 
+### IBS, CBS and the Selective Tax
+
+`Imposto.IBSCBS` and `Imposto.IS` follow Technical Note 2025.002. The issuer's
+regime decides the group (Technical Note 2026.005):
+
+| Issuer | Group | `Emit.TpRegimeIBSCBS` |
+| --- | --- | --- |
+| Regular regime (CRT 3) | `GIBSCBS` | empty |
+| Simples (CRT 1), paying through Simples | `GTribSN`, with `Prod.CAtivSN` | empty |
+| Simples above the sub-limit (CRT 2), outside the regular regime | `GIBSCBS` (IBS) and `GTribSN` (CBS), with `Prod.CAtivSN` | empty |
+| Simples (CRT 1 or 2) under the regular regime | `GIBSCBS` | `SimplesComRegimeRegular` |
+| MEI (CRT 4) | none | empty |
+
+The library neither computes the tax nor picks the CST and `cClassTrib`: supply
+them.
+
+When selling a used car bought from an individual, the item points to the
+purchase invoice; without it SEFAZ rejects the document (1038):
+
+```go
+det.Prod.IndBemMovelUsado = nfe.BemMovelUsado
+det.Prod.CAtivSN = nfe.AtivSNRevenda
+det.VItem = tipos.Ptr(tipos.D("50000.00"))
+det.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 1}}
+det.Imposto.IBSCBS = &nfe.IBSCBS{
+	CST: cst, CClassTrib: classificacao,
+	GTribSN: &nfe.TribSN{
+		GIBSSN: &nfe.IBSSN{PIBSSN: pIBS, VIBSSN: vIBS},
+		GCBSSN: nfe.CBSSN{PCBSSN: pCBS, VCBSSN: vCBS},
+	},
+}
+```
+
+When buying with presumed credit 04, also fill `Prod.IdentProd` with the
+RENAVAM. Used goods are not allowed on NFC-e.
+
 ## Computing totals
 
 `CalcularTotais` — called automatically by `Preparar` — walks the line items and
