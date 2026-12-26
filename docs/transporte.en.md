@@ -254,6 +254,62 @@ canc, _ := cte.NovoCancelamento(cte.DadosCancelamento{
     [Auxiliary documents](danfe.md#the-dacte-os), with the same fidelity warning
     as the others.
 
+## CT-e Simplificado
+
+The CT-e Simplificado is model 57 with its own root, `<CTeSimp>`: it gathers in
+one document several services for the same payer. There is no sender, shipper,
+receiver or consignee; the payer is declared once, the cargo is described as a
+whole, and each delivery is a `det` item, with the leg, the amount and what it
+carries.
+
+```go
+c := ctesimp.Novo() // purpose 5, road modal, normal service
+
+c.InfCte.Toma = ctesimp.Toma{
+    Toma: cte.TomadorRemetente, IndIEToma: cte.ContribuinteICMS,
+    CNPJ: "11222333000181", IE: "1234567890", XNome: "INDUSTRIA REMETENTE SA",
+    EnderToma: cte.Endereco{ /* … */ },
+}
+c.InfCte.Det = []ctesimp.Det{{
+    CMunIni: 4314902, XMunIni: "PORTO ALEGRE", CMunFim: 4305108, XMunFim: "CAXIAS DO SUL",
+    Comp:   []cte.Componente{{XNome: "FRETE PESO", VComp: tipos.D("1500.00")}},
+    InfNFe: []ctesimp.InfNFe{{ChNFe: nfeKey}},
+}}
+// ide, emit, infCarga, the road modal and ICMS as in the CT-e.
+
+// Preparar numbers the items, adds the components into each vPrest and the
+// services into the total group.
+signed, err := c.AssinarCom(cert)
+```
+
+Each item carries the NF-e (`infNFe`, with the cargo or transport units) or, for
+subcontracting and redispatch, the previous CT-e (`infDocAnt`). Events are those
+of the `cte` package.
+
+Transmission is the same CT-e call: `sefaz.ClienteCTe.Autorizar` recognises the
+`<CTeSimp>` and sends it to the Simplificado's own reception
+(`CTeRecepcaoSimpV4`, NT 2024.002), and the answer comes back with the
+authorisation protocol, which `ctesimp.MontarCTeSimpProc` attaches to the
+document.
+
+IBS and CBS go per service (`Det.IBSCBS`), and `Preparar` adds them into the
+total (`IBSCBSTot`). The simplified DACTE does not exist yet.
+
+## Tax reform in the CT-e
+
+The CT-e, the CT-e OS and the CT-e Simplificado carry the tax reform groups of
+layout 4.00 (NT 2026.004 RTC), with the types in the `cte` package: `IBSCBS`
+(state and municipal IBS and CBS, with deferral, refund, reduction, regular
+taxation, government purchase and credit reversal), `vTotDFe`, `vTPrestLiq`,
+government purchase, advance payment, fine and interest, linked payments and,
+in the CT-e and the Simplificado, Nota Fiscal Fácil and the signing and
+authorisation provider.
+
+The library **does not calculate** the tax: the issuer supplies base, rates and
+amounts, and `Validar` checks consistency (`vIBS` is the sum of state and
+municipal IBS; the Simplificado total is the sum of the services) and the schema
+patterns.
+
 ## MDF-e
 
 ```go
@@ -305,6 +361,19 @@ assinado, err := m.AssinarCom(cert)
 `Preparar` counts the documents and fills `qNFe`, `qCTe` and `qMDFe` on its own.
 The **cargo value and weight are not computed**: they do not come from the
 related documents, but from the weighing and from the shipper's paperwork.
+
+`Preparar` also fills the DAMDFE QR Code (`infMDFeSupl`), which is mandatory
+(rejection 480): there is a single address, the Portal's at SVRS, in both
+environments (`mdfe.URLQRCode`), and the QR Code always carries the current
+key. In offline contingency (tpEmis 2) it also carries the `sign`, the issuer's
+signature of the key, and is filled after `Preparar`:
+
+```go
+m.InfMDFe.Ide.TpEmis = mdfe.EmissaoContingencia
+m.Preparar()
+qr, _ := sefaz.QRCodeMDFeAssinado(m.InfMDFe.Ide.TpAmb, m.Chave(), cert)
+m.InfMDFeSupl = &mdfe.InfMDFeSupl{QrCodMDFe: qr}
+```
 
 ### Transmission
 
@@ -366,8 +435,14 @@ All of them are transmitted one at a time — the MDF-e has no event batching:
 
 ```go
 ret, err := cliente.EnviarEvento(ctx, assinado)
-if ret.Registrado() { /* … */ }
+if ret.Registrado() {
+    proc, _ := sefaz.MontarProcEventoMDFe(assinado, ret) // the procEventoMDFe to keep
+}
 ```
+
+The response goes into the `procEventoMDFe` with the bytes the SEFAZ sent, and
+so do the events a lookup returns (`RetConsSitMDFe.ProcEventoMDFe`): `XML()`
+gives each one ready to store.
 
 !!! note "Closing out has a code of its own"
 
@@ -389,17 +464,25 @@ The details of each layout are in [Auxiliary documents](danfe.md).
 
 ## Implementation status
 
+"Real homologation" means sent to the SEFAZ homologation environment with a
+real A1 certificate (November 2026); "local", covered by automated tests
+(assembly, validation, official schema and responses in the SEFAZ layout),
+without sending.
+
 | Item | Status |
 | --- | --- |
-| CT-e model 57, layout 4.00 | Model complete, road modal complete |
-| CT-e — events | Cancellation, letter of correction, service at variance |
+| Regular road CT-e, layout 4.00: authorisation, QR Code, homologation literal, A1 in BER | Real homologation |
+| CT-e — cancellation, letter of correction and proof of delivery | Real homologation |
+| TLS connection with the ICP-Brasil roots and the client certificate | Real homologation |
+| CT-e — failed delivery, service at variance and the delivery cancellations | Local |
+| CT-e in SVC contingency (status 113/114, tpEmis 7 and 8) | Local |
 | CT-e — other modals | Structures present, no field use |
-| CT-e OS, model 67 | Model complete, no field use |
-| MDF-e model 58, layout 3.00 | Model complete, road modal complete |
-| MDF-e — events | Closing out, cancellation and driver addition |
-| DACTE, DACTE OS and DAMDFE as PDF | Complete — see [Auxiliary documents](danfe.md) |
-| CT-e and CT-e OS SEFAZ client | Status, authorisation and lookup |
-| MDF-e SEFAZ client | Status, authorisation, lookup, events and open manifests |
+| CT-e OS, model 67, and CT-e Simplificado | Local |
+| MDF-e model 58, layout 3.00: authorisation, QR Code, open manifests, closing out, cancellation, driver addition, procEventoMDFe | Local |
+| DACTE (A4, half sheet, two per A4), DACTE OS, DAMDFE and CT-e event receipt | Local — see [Auxiliary documents](danfe.md) |
+
+The same table, with the recipe for each flow, is in
+[llms.txt](https://github.com/sisgt-sistemas/gonfe/blob/main/llms.txt) (Portuguese).
 
 !!! warning "Service endpoints"
 
@@ -415,3 +498,6 @@ The details of each layout are in [Auxiliary documents](danfe.md).
         },
     })
     ```
+
+    The CT-e Simplificado has a key of its own, `sefaz.ServicoCTeRecepcaoSimp`:
+    overriding the CT-e reception does not change its endpoint.

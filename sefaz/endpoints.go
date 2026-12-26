@@ -1,6 +1,18 @@
-// Package sefaz conversa com os serviços web de autorização da NF-e e da
-// NFC-e: consulta de status, envio de lote, consulta de recibo, consulta de
-// nota pela chave e consulta de cadastro de contribuinte.
+// Package sefaz conversa com os serviços web de autorização dos documentos
+// fiscais, com um cliente por família:
+//
+//   - [ClienteCTe] ([NovoClienteCTe]): CT-e, CT-e OS e CT-e Simplificado, pela
+//     raiz do documento. Recepção síncrona, consulta pela chave, eventos, status
+//     do serviço, QR Code do DACTE e a contingência na SVC ([ContingenciaCTeDe]).
+//   - [ClienteMDFe] ([NovoClienteMDFe]): MDF-e, centralizado na SVRS. Recepção
+//     síncrona, consulta, eventos, status e manifestos não encerrados.
+//   - [Cliente] ([NovoCliente]): NF-e e NFC-e. Status, envio de lote, consulta
+//     de recibo, consulta pela chave, eventos, distribuição de DF-e e consulta de
+//     cadastro de contribuinte.
+//
+// Uma rejeição volta como [*ErroSefaz], com o cStat e o motivo, junto com a
+// resposta preenchida; qualquer outro erro (rede, TLS, SOAP) não diz se o
+// documento chegou à SEFAZ.
 //
 // A comunicação usa SOAP 1.2 sobre TLS com autenticação mútua: o certificado
 // A1 do emitente identifica o cliente no handshake. Nenhuma biblioteca externa
@@ -20,8 +32,8 @@ package sefaz
 import (
 	"fmt"
 
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/uf"
 )
 
 // Servico identifica um serviço web do ambiente autorizador.

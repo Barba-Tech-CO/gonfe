@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // TipoEvento é o código de seis dígitos que identifica o evento do MDF-e.
@@ -68,9 +68,9 @@ type InfEventoMDFe struct {
 	Id         string         `xml:"Id,attr"`
 	COrgao     int            `xml:"cOrgao"`
 	TpAmb      Ambiente       `xml:"tpAmb"`
-	CNPJ       string         `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ       string         `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF        string         `xml:"CPF,omitempty" norm:"num"`
-	ChMDFe     string         `xml:"chMDFe" norm:"num"`
+	ChMDFe     string         `xml:"chMDFe" norm:"alnum"`
 	DhEvento   tipos.DataHora `xml:"dhEvento"`
 	TpEvento   TipoEvento     `xml:"tpEvento"`
 	NSeqEvento int            `xml:"nSeqEvento"`

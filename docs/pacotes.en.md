@@ -1,7 +1,7 @@
 # Packages
 
 The complete API reference is on
-[pkg.go.dev](https://pkg.go.dev/github.com/mschunke/gonfe). This page describes
+[pkg.go.dev](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe). This page describes
 how responsibilities are divided and how the packages relate to one another.
 
 ## The map
@@ -23,6 +23,7 @@ flowchart TD
     nfe --> evento
     nfe --> dfe
     cte --> cteos
+    cte --> ctesimp
 
     danfe --> nfe
     danfe --> cte
@@ -31,6 +32,7 @@ flowchart TD
 
     sefaz --> nfe
     sefaz --> cteos
+    sefaz --> ctesimp
     sefaz --> mdfe
     sefaz --> dfe
     sefaz --> cert
@@ -112,6 +114,13 @@ CT-e Outros Serviços, model 67 — passenger transport, valuables transport and
 excess baggage. It has its own root and imports from `cte` everything the two
 share.
 
+### `ctesimp`
+
+CT-e Simplificado, model 57 with its own root (`<CTeSimp>`): several services for
+the same payer in a single document, each with its own leg, its own amount and
+the NF-e or previous CT-e it carries. Road modal. It also imports what is common
+from `cte`.
+
 ### `mdfe`
 
 Manifesto de Documentos Fiscais model 58, layout 3.00, with the road modal and
@@ -121,7 +130,7 @@ the events for closing out a trip, cancellation and adding a driver.
 
 ### `danfe`
 
-DANFE, NFC-e receipt, DACTE, DACTE OS and DAMDFE as PDFs, written in pure Go.
+DANFE, NFC-e receipt, DACTE, DACTE OS, Simplificado DACTE and DAMDFE as PDFs, written in pure Go.
 See [Auxiliary documents](danfe.md).
 
 ```go
@@ -179,8 +188,9 @@ cliente.ConsumirDFe(ctx, ultimoNSU, aoReceber)
 
 The CT-e and the MDF-e have their own endpoints and service names, so they have
 their own clients: `sefaz.NovoClienteCTe` and `sefaz.NovoClienteMDFe`. The CT-e
-one serves both models — 57 and 67 — recognising which from the root element of
-the signed document.
+one serves both models — 57 and 67 — and the CT-e Simplificado (root `CTeSimp`,
+with its own reception), recognising which from the root element of the signed
+document.
 
 ## Building blocks
 
@@ -224,11 +234,8 @@ Not importable from outside the module, but worth knowing they exist:
 
 ## Stability
 
-The library has not reached 1.0. Until it does, API changes may happen between
-minor versions, always recorded in the
-[CHANGELOG](https://github.com/mschunke/gonfe/blob/main/CHANGELOG.md). Pin the
-version in your `go.mod` — which Go already does by default — and read the
-changelog before upgrading.
-
-After 1.0, compatibility will follow the usual Go rules: no breaking changes
-within the same major version.
+Compatibility has followed the usual Go rules since 1.0: no breaking changes
+within the same major version. What the layout forces out stays, marked
+`Deprecated`, and `Validar` rejects it. Every change is in the
+[CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md),
+with the technical note behind it; read it before upgrading.

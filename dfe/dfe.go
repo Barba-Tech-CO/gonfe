@@ -28,8 +28,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
 )
 
 // Versao é a versão do leiaute do serviço implementada por este pacote.
@@ -85,7 +87,7 @@ func (c Consulta) elemento() (string, error) {
 	case c.NSU != "":
 		return "<consNSU><NSU>" + FormatarNSU(c.NSU) + "</NSU></consNSU>", nil
 	case c.Chave != "":
-		return "<consChNFe><chNFe>" + apenasDigitos(c.Chave) + "</chNFe></consChNFe>", nil
+		return "<consChNFe><chNFe>" + chave.Limpar(c.Chave) + "</chNFe></consChNFe>", nil
 	default:
 		// O NSU vazio equivale a zero: o começo da fila.
 		return "<distNSU><ultNSU>" + FormatarNSU(c.UltimoNSU) + "</ultNSU></distNSU>", nil
@@ -118,7 +120,7 @@ func MontarConsulta(ambiente nfe.Ambiente, codigoUFAutor int, cnpj, cpf string, 
 	case cnpj != "" && cpf != "":
 		return nil, errors.New("dfe: informe CNPJ ou CPF, nunca os dois")
 	case cnpj != "":
-		documento = "<CNPJ>" + apenasDigitos(cnpj) + "</CNPJ>"
+		documento = "<CNPJ>" + norm.ApenasAlfanumericos(cnpj) + "</CNPJ>"
 	case cpf != "":
 		documento = "<CPF>" + apenasDigitos(cpf) + "</CPF>"
 	default:
@@ -264,7 +266,7 @@ func Descompactar(base64Gzip string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("conteúdo não é gzip válido: %w", err)
 	}
-	defer leitor.Close()
+	defer func() { _ = leitor.Close() }() // O que importa é a leitura, conferida abaixo.
 
 	// Um docZip legítimo tem alguns quilobytes; o limite protege contra uma
 	// resposta maliciosa que se expanda sem parar.

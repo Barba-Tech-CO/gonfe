@@ -5,15 +5,16 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // Novo devolve um CT-e OS com os campos de estrutura preenchidos com os padrões
@@ -21,6 +22,7 @@ import (
 // aplicativo do contribuinte e o tipo de serviço informado.
 func Novo(servico TipoServico) *CTeOS {
 	return &CTeOS{
+		Versao: Versao,
 		InfCte: InfCte{
 			Versao: Versao,
 			Ide: Ide{
@@ -40,7 +42,7 @@ func Novo(servico TipoServico) *CTeOS {
 	}
 }
 
-// Chave devolve a chave de acesso de 44 dígitos, extraída do atributo Id.
+// Chave devolve a chave de acesso de 44 posições, extraída do atributo Id.
 func (c *CTeOS) Chave() string { return strings.TrimPrefix(c.InfCte.Id, "CTe") }
 
 // Servico devolve o tipo de serviço prestado.
@@ -196,8 +198,11 @@ func LerCTeOSProc(dados []byte) (*CTeOS, *cte.ProtCTe, error) {
 		return nil, nil, err
 	}
 	recorte, err := recortar(dados, "protCTe")
+	if errors.Is(err, errAusente) {
+		return c, nil, nil // Sem protocolo: o documento ainda não foi autorizado.
+	}
 	if err != nil {
-		return c, nil, nil
+		return c, nil, err
 	}
 	var prot cte.ProtCTe
 	if err := xml.Unmarshal(recorte, &prot); err != nil {
@@ -259,6 +264,9 @@ func XMLDeclarado(documento []byte) []byte { return cte.XMLDeclarado(documento) 
 //
 // A busca não pode confundir <CTeOS> com <CTe>: os marcadores incluem o
 // caractere que segue o nome, então "<CTe " nunca casa com "<CTeOS ".
+// errAusente é o elemento que o documento não traz; elemento aberto e não fechado é outro erro.
+var errAusente = errors.New("elemento ausente")
+
 func recortar(dados []byte, nome string) ([]byte, error) {
 	s := string(dados)
 	abertura := -1
@@ -268,7 +276,7 @@ func recortar(dados []byte, nome string) ([]byte, error) {
 		}
 	}
 	if abertura < 0 {
-		return nil, fmt.Errorf("cteos: o documento não contém um elemento <%s>", nome)
+		return nil, fmt.Errorf("cteos: o documento não contém um elemento <%s>: %w", nome, errAusente)
 	}
 	fechamento := "</" + nome + ">"
 	fim := strings.LastIndex(s, fechamento)

@@ -13,7 +13,7 @@
 // dos demais modais — aéreo, aquaviário, ferroviário, dutoviário e multimodal.
 //
 // O CT-e OS, modelo 67, tem raiz e estrutura próprias e vive no pacote
-// [github.com/mschunke/gonfe/cteos], que reaproveita daqui tudo o que os dois
+// [github.com/sisgt-sistemas/gonfe/cteos], que reaproveita daqui tudo o que os dois
 // têm em comum.
 package cte
 
@@ -30,7 +30,7 @@ const (
 	// ModeloCTe é o Conhecimento de Transporte Eletrônico.
 	ModeloCTe Modelo = "57"
 	// ModeloCTeOS é o CT-e Outros Serviços, implementado no pacote
-	// [github.com/mschunke/gonfe/cteos].
+	// [github.com/sisgt-sistemas/gonfe/cteos].
 	ModeloCTeOS Modelo = "67"
 )
 
@@ -112,7 +112,8 @@ const (
 	CTeNormal TipoCTe = "0"
 	// CTeComplemento complementa valores de outro conhecimento.
 	CTeComplemento TipoCTe = "1"
-	// CTeAnulacao anula valores de outro conhecimento.
+	// Deprecated: o leiaute 4.00 não tem o CT-e de anulação: o tpCTe do CT-e e
+	// do CT-e OS aceita 0, 1 e 3. Validar o recusa.
 	CTeAnulacao TipoCTe = "2"
 	// CTeSubstituto substitui outro conhecimento.
 	CTeSubstituto TipoCTe = "3"
@@ -124,13 +125,14 @@ type TipoEmissao string
 const (
 	// EmissaoNormal é a emissão normal, sem contingência.
 	EmissaoNormal TipoEmissao = "1"
-	// EmissaoFSDA é a contingência em Formulário de Segurança.
-	EmissaoFSDA TipoEmissao = "3"
+	// EmissaoContingenciaOffline é a contingência offline, que o leiaute 4.00 aceita (TCTe e TCTeSimp).
+	EmissaoContingenciaOffline TipoEmissao = "2"
+	// EmissaoRegimeEspecialNFF é o Regime Especial da Nota Fiscal Fácil, emissão
+	// pela plataforma da SEFAZ (NT 2024.002); não é contingência.
+	EmissaoRegimeEspecialNFF TipoEmissao = "3"
 	// EmissaoEPEC é a contingência por Evento Prévio de Emissão em
 	// Contingência.
 	EmissaoEPEC TipoEmissao = "4"
-	// EmissaoContingencia é a contingência com autorização posterior.
-	EmissaoContingencia TipoEmissao = "5"
 	// EmissaoSVCRS é a contingência na Sefaz Virtual do Rio Grande do Sul.
 	EmissaoSVCRS TipoEmissao = "7"
 	// EmissaoSVCSP é a contingência na Sefaz Virtual de São Paulo.
@@ -145,8 +147,25 @@ func (t TipoEmissao) Numero() int {
 	return int(t[0] - '0')
 }
 
-// Contingencia informa se a forma de emissão é uma contingência.
-func (t TipoEmissao) Contingencia() bool { return t != "" && t != EmissaoNormal }
+// Contingencia informa se a forma de emissão é uma contingência: offline, EPEC
+// ou as Sefaz Virtuais de contingência. A normal e o Regime Especial NFF não são.
+func (t TipoEmissao) Contingencia() bool {
+	switch t {
+	case EmissaoContingenciaOffline, EmissaoEPEC, EmissaoSVCRS, EmissaoSVCSP:
+		return true
+	}
+	return false
+}
+
+// ExigeEntradaEmContingencia informa se a forma de emissão leva a data e hora de entrada em contingência e a
+// justificativa (dhCont, xJust): só a contingência offline (NT 2026.004, G008 e G009; rejeições 586 e 587). Nas
+// demais elas são proibidas, a SVC inclusive (NT 2024.001, G008b; rejeição 937).
+func (t TipoEmissao) ExigeEntradaEmContingencia() bool { return t == EmissaoContingenciaOffline }
+
+// Valida informa se a forma de emissão está no leiaute 4.00 (1, 2, 3, 4, 7 ou 8).
+func (t TipoEmissao) Valida() bool {
+	return t == EmissaoNormal || t == EmissaoRegimeEspecialNFF || t.Contingencia()
+}
 
 // Tomador identifica quem contrata o serviço de transporte.
 type Tomador string

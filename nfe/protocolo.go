@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // Códigos de status devolvidos pela SEFAZ que a biblioteca interpreta.
@@ -198,6 +198,6 @@ func ProximoIdLote(contador int64) string {
 
 func xmlEscapado(s string) string {
 	var b bytes.Buffer
-	xml.EscapeText(&b, []byte(s))
+	_ = xml.EscapeText(&b, []byte(s)) // Escrever num bytes.Buffer não falha.
 	return b.String()
 }

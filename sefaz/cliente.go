@@ -7,15 +7,16 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"github.com/sisgt-sistemas/gonfe/icpbrasil"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/mschunke/gonfe/certificado"
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/certificado"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/uf"
 )
 
 // TimeoutPadrao é o tempo máximo de uma requisição quando nenhum outro é
@@ -99,9 +100,9 @@ func NovoCliente(cfg Config) (*Cliente, error) {
 		}
 		configTLS := cfg.TLS
 		if configTLS == nil {
-			configTLS = &tls.Config{
-				Certificates: []tls.Certificate{cfg.Certificado.TLS()},
-				MinVersion:   tls.VersionTLS12,
+			var err error
+			if configTLS, err = ConfigTLS(cfg.Certificado.TLS()); err != nil {
+				return nil, err
 			}
 		}
 		cliente = &http.Client{
@@ -159,7 +160,7 @@ func (c *Cliente) StatusServico(ctx context.Context) (*RetConsStatServ, error) {
 }
 
 // Autorizar envia um lote de notas assinadas para autorização. Monte o lote com
-// [github.com/mschunke/gonfe/nfe.MontarLote].
+// [github.com/sisgt-sistemas/gonfe/nfe.MontarLote].
 //
 // A resposta traz um recibo, no envio assíncrono, ou o protocolo da nota, no
 // síncrono. Um código de status de rejeição do lote vira erro; a rejeição de
@@ -315,7 +316,7 @@ func transmitirEnvelope(ctx context.Context, cliente *http.Client, endereco, aca
 	if err != nil {
 		return nil, fmt.Errorf("sefaz: falha na comunicação com %s: %w", endereco, err)
 	}
-	defer resposta.Body.Close()
+	defer func() { _ = resposta.Body.Close() }() // Já lido; fechar não muda a resposta.
 
 	corpo, err := io.ReadAll(io.LimitReader(resposta.Body, TamanhoMaximoResposta))
 	if err != nil {
@@ -468,6 +469,23 @@ func resumir(dados []byte) string {
 
 func escapar(s string) string {
 	var b bytes.Buffer
-	xml.EscapeText(&b, []byte(s))
+	_ = xml.EscapeText(&b, []byte(s)) // Escrever num bytes.Buffer não falha.
 	return b.String()
+}
+
+// ConfigTLS é a configuração TLS da conexão com a SEFAZ: o certificado do emitente para a autenticação mútua e, como
+// autoridades, as do sistema somadas às raízes da ICP-Brasil, que os servidores das SEFAZ usam e o sistema não traz
+// (sem elas, "certificate signed by unknown authority"). Quem monta o próprio transporte usa esta.
+func ConfigTLS(certificado tls.Certificate) (*tls.Config, error) {
+	raizes, err := icpbrasil.Pool()
+	if err != nil {
+		return nil, fmt.Errorf("sefaz: raízes da ICP-Brasil: %w", err)
+	}
+	// O certificado do emitente vai a todo pedido do servidor. Pelo Certificates, o Go só o manda se a cadeia bater com
+	// as autoridades que o servidor lista; o PFX sem as intermediárias não bate, nada vai, e a SEFAZ responde 403.
+	return &tls.Config{
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &certificado, nil },
+		RootCAs:              raizes,
+		MinVersion:           tls.VersionTLS12,
+	}, nil
 }

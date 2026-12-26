@@ -10,14 +10,14 @@
 // # O que é compartilhado com o CT-e
 //
 // Tudo o que os dois têm em comum vem do pacote
-// [github.com/mschunke/gonfe/cte] e não é redefinido aqui: os grupos de ICMS, o
+// [github.com/sisgt-sistemas/gonfe/cte] e não é redefinido aqui: os grupos de ICMS, o
 // endereço, o valor da prestação, as informações complementares, a cobrança, o
 // responsável técnico e o protocolo de autorização. A chave de acesso, a
 // assinatura e o cliente SOAP também são os mesmos — a recepção síncrona do
 // 4.00 atende aos dois modelos.
 //
 // Os eventos também: o elemento raiz é `eventoCTe` nos dois, e o que muda é só
-// a chave referenciada. Use [github.com/mschunke/gonfe/cte.NovoCancelamento] e
+// a chave referenciada. Use [github.com/sisgt-sistemas/gonfe/cte.NovoCancelamento] e
 // as demais funções de evento do pacote cte.
 //
 // # Antes de usar em produção
@@ -32,8 +32,8 @@ package cteos
 import (
 	"encoding/xml"
 
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/tipos"
 )
 
 // Versao é a versão do leiaute implementada por este pacote.
@@ -82,14 +82,14 @@ const (
 	FretamentoContinuo TipoFretamento = "2"
 )
 
-// TipoProprietario classifica o proprietário do veículo perante a ANTT.
+// TipoProprietario classifica o proprietário ou possuidor do veículo perante a ANTT (tpProp, cteModalRodoviarioOS):
+// 0 TAC agregado, 1 TAC independente, 2 outros.
 type TipoProprietario string
 
 const (
-	ProprietarioTAC              TipoProprietario = "0"
-	ProprietarioCooperativa      TipoProprietario = "1"
-	ProprietarioTACAgregado      TipoProprietario = "2"
-	ProprietarioOutrosOperadores TipoProprietario = "3"
+	ProprietarioTACAgregado     TipoProprietario = "0"
+	ProprietarioTACIndependente TipoProprietario = "1"
+	ProprietarioOutros          TipoProprietario = "2"
 )
 
 // ResponsavelSeguro identifica quem contratou o seguro.
@@ -105,6 +105,8 @@ const (
 // CTeOS é o documento completo, correspondente ao elemento raiz <CTeOS>.
 type CTeOS struct {
 	XMLName xml.Name `xml:"http://www.portalfiscal.inf.br/cte CTeOS"`
+	// Versao é a versão do leiaute, que o esquema do CT-e OS pede também na raiz.
+	Versao string `xml:"versao,attr"`
 
 	// InfCte são as informações do conhecimento, o bloco assinado. O elemento
 	// mantém o nome infCte, igual ao do modelo 57.
@@ -125,15 +127,16 @@ type InfCte struct {
 	// tomador entre as partes do transporte, aqui ele é declarado uma vez só.
 	Toma   *Toma      `xml:"toma,omitempty"`
 	VPrest cte.VPrest `xml:"vPrest"`
-	Imp    cte.Imp    `xml:"imp"`
+	Imp    Imp        `xml:"imp"`
+	// PgtoVinc são os pagamentos vinculados (reforma tributária).
+	PgtoVinc *cte.PgtoVinc `xml:"pgtoVinc,omitempty"`
 	// InfCTeNorm descreve a prestação.
 	InfCTeNorm *InfCTeNorm `xml:"infCTeNorm,omitempty"`
 	// InfCteComp identifica o conhecimento complementado.
 	InfCteComp *InfCteComp `xml:"infCteComp,omitempty"`
 
-	AutXML      []cte.AutXML    `xml:"autXML,omitempty"`
-	InfRespTec  *cte.InfRespTec `xml:"infRespTec,omitempty"`
-	InfSolicNFF *InfSolicNFF    `xml:"infSolicNFF,omitempty"`
+	AutXML     []cte.AutXML    `xml:"autXML,omitempty"`
+	InfRespTec *cte.InfRespTec `xml:"infRespTec,omitempty"`
 }
 
 // InfCTeSupl traz o QR Code do documento auxiliar.
@@ -183,6 +186,8 @@ type Ide struct {
 	Modal cte.Modal `xml:"modal"`
 	// TpServ classifica a prestação: pessoas, valores ou excesso de bagagem.
 	TpServ TipoServico `xml:"tpServ"`
+	// IndIEToma indica a situação do tomador quanto à inscrição estadual.
+	IndIEToma cte.IndicadorIE `xml:"indIEToma"`
 	// CMunIni é o código do IBGE do município de início da prestação.
 	CMunIni int `xml:"cMunIni"`
 	// XMunIni é o nome do município de início.
@@ -195,17 +200,25 @@ type Ide struct {
 	XMunFim string `xml:"xMunFim"`
 	// UFFim é a UF de término.
 	UFFim string `xml:"UFFim" norm:"upper"`
-	// IndIEToma indica a situação do tomador quanto à inscrição estadual.
-	IndIEToma cte.IndicadorIE `xml:"indIEToma"`
+	// InfPercurso são as UF por onde o veículo passa, na ordem, até 25.
+	InfPercurso []Percurso `xml:"infPercurso,omitempty"`
 	// DhCont é a data e hora de entrada em contingência.
 	DhCont *tipos.DataHora `xml:"dhCont,omitempty"`
 	// XJust é a justificativa da contingência.
 	XJust string `xml:"xJust,omitempty"`
+	// GCompraGov identifica a compra governamental (reforma tributária).
+	GCompraGov *cte.CompraGov `xml:"gCompraGov,omitempty"`
+	// TpPagAnt é o tipo de pagamento antecipado: 1 ou 3.
+	TpPagAnt string `xml:"tpPagAnt,omitempty"`
+	// GPagAntecipado aponta o documento do pagamento antecipado.
+	GPagAntecipado *cte.PagAntecipado `xml:"gPagAntecipado,omitempty"`
+	// GMultaJuros aponta o CT-e de referência da multa e dos juros.
+	GMultaJuros *cte.MultaJuros `xml:"gMultaJuros,omitempty"`
 }
 
 // Toma é o tomador do serviço.
 type Toma struct {
-	CNPJ      string        `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ      string        `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF       string        `xml:"CPF,omitempty" norm:"num"`
 	IE        string        `xml:"IE,omitempty" norm:"upper"`
 	XNome     string        `xml:"xNome"`
@@ -228,7 +241,7 @@ type InfCTeNorm struct {
 	// InfCteSub identifica o conhecimento substituído.
 	InfCteSub *cte.InfCteSub `xml:"infCteSub,omitempty"`
 	// RefCTeCanc é a chave do CT-e OS cancelado que este substitui.
-	RefCTeCanc string `xml:"refCTeCanc,omitempty" norm:"num"`
+	RefCTeCanc string `xml:"refCTeCanc,omitempty" norm:"alnum"`
 	// Cobr é a fatura e as duplicatas.
 	Cobr *cte.Cobr `xml:"cobr,omitempty"`
 	// InfGTVe lista as Guias de Transporte de Valores eletrônicas
@@ -259,7 +272,7 @@ type InfDocRef struct {
 	DEmi     *tipos.Data    `xml:"dEmi,omitempty"`
 	VDoc     *tipos.Decimal `xml:"vDoc,omitempty" dec:"2"`
 	// ChBPe é a chave de um Bilhete de Passagem Eletrônico referenciado.
-	ChBPe string `xml:"chBPe,omitempty" norm:"num"`
+	ChBPe string `xml:"chBPe,omitempty" norm:"alnum"`
 }
 
 // Seguro é a averbação de um seguro da prestação.
@@ -292,22 +305,20 @@ type RodoOS struct {
 
 // Veiculo é o veículo da prestação.
 type Veiculo struct {
-	// CInt é o código interno do veículo no sistema do emitente.
-	CInt string `xml:"cInt,omitempty"`
+	// Placa do veículo, sem hífen. A ordem dos campos é a do esquema: placa, RENAVAM, prop e UF.
+	Placa string `xml:"placa" norm:"upper"`
 	// RENAVAM do veículo.
 	RENAVAM string `xml:"RENAVAM,omitempty" norm:"num"`
-	// Placa do veículo, sem hífen.
-	Placa string `xml:"placa" norm:"upper"`
-	// UF de licenciamento do veículo.
-	UF string `xml:"UF,omitempty" norm:"upper"`
 	// Prop identifica o proprietário quando ele não é o emitente.
 	Prop *Proprietario `xml:"prop,omitempty"`
+	// UF de licenciamento do veículo.
+	UF string `xml:"UF,omitempty" norm:"upper"`
 }
 
 // Proprietario identifica o dono do veículo, quando não é o emitente.
 type Proprietario struct {
 	CPF            string           `xml:"CPF,omitempty" norm:"num"`
-	CNPJ           string           `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ           string           `xml:"CNPJ,omitempty" norm:"alnum"`
 	TAF            string           `xml:"TAF,omitempty"`
 	NroRegEstadual string           `xml:"NroRegEstadual,omitempty"`
 	XNome          string           `xml:"xNome"`
@@ -325,7 +336,7 @@ type InfFretamento struct {
 
 // InfGTVe é uma Guia de Transporte de Valores eletrônica relacionada.
 type InfGTVe struct {
-	ChCTe string           `xml:"chCTe" norm:"num"`
+	ChCTe string           `xml:"chCTe" norm:"alnum"`
 	Comp  []ComponenteGTVe `xml:"Comp,omitempty"`
 }
 
@@ -337,10 +348,34 @@ type ComponenteGTVe struct {
 
 // InfCteComp identifica o conhecimento que está sendo complementado.
 type InfCteComp struct {
-	Chave string `xml:"chCTe" norm:"num"`
+	Chave string `xml:"chCTe" norm:"alnum"`
 }
 
-// InfSolicNFF é a solicitação da Nota Fiscal Fácil.
-type InfSolicNFF struct {
-	XSolic string `xml:"xSolic" norm:"-"`
+// Percurso é uma UF do percurso do veículo.
+type Percurso struct {
+	UFPer string `xml:"UFPer" norm:"upper"`
+}
+
+// Imp são os tributos do CT-e OS. Diferente do CT-e, o grupo tem os tributos
+// federais (infTribFed), entre a partilha do ICMS e o IBS/CBS.
+type Imp struct {
+	ICMS       cte.ICMS       `xml:"ICMS"`
+	VTotTrib   *tipos.Decimal `xml:"vTotTrib,omitempty" dec:"2"`
+	InfAdFisco string         `xml:"infAdFisco,omitempty"`
+	ICMSUFFim  *cte.ICMSUFFim `xml:"ICMSUFFim,omitempty"`
+	// InfTribFed são os tributos federais retidos ou destacados na prestação.
+	InfTribFed *InfTribFed `xml:"infTribFed,omitempty"`
+	// IBSCBS é o IBS e a CBS da prestação (reforma tributária).
+	IBSCBS *cte.IBSCBS `xml:"IBSCBS,omitempty"`
+	// VTotDFe é o valor total do documento com os tributos da reforma.
+	VTotDFe *tipos.Decimal `xml:"vTotDFe,omitempty" dec:"2"`
+}
+
+// InfTribFed são os tributos federais da prestação: PIS, COFINS, IR, INSS e CSLL.
+type InfTribFed struct {
+	VPIS    *tipos.Decimal `xml:"vPIS,omitempty" dec:"2"`
+	VCOFINS *tipos.Decimal `xml:"vCOFINS,omitempty" dec:"2"`
+	VIR     *tipos.Decimal `xml:"vIR,omitempty" dec:"2"`
+	VINSS   *tipos.Decimal `xml:"vINSS,omitempty" dec:"2"`
+	VCSLL   *tipos.Decimal `xml:"vCSLL,omitempty" dec:"2"`
 }

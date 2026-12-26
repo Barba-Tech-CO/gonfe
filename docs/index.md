@@ -4,7 +4,7 @@ Biblioteca em Go para emissão de documentos fiscais eletrônicos brasileiros,
 seguindo os padrões da Receita Federal e das Secretarias de Fazenda estaduais.
 
 ```bash
-go get github.com/mschunke/gonfe
+go get github.com/sisgt-sistemas/gonfe
 ```
 
 ## O que já funciona
@@ -55,7 +55,7 @@ go get github.com/mschunke/gonfe
 
 - :octicons-file-badge-24: **Documentos auxiliares**
 
-    DANFE, cupom da NFC-e, DACTE, DACTE OS e DAMDFE em PDF, escritos em Go
+    DANFE, cupom da NFC-e, DACTE, DACTE OS, DACTE do Simplificado e DAMDFE em PDF, escritos em Go
     puro, sem biblioteca gráfica.
 
     [:octicons-arrow-right-24: Documentos auxiliares](danfe.md)
@@ -78,7 +78,7 @@ go get github.com/mschunke/gonfe
 
 Todo documento que a biblioteca emite pode também ser transmitido, corrigido,
 cancelado e impresso. O que falta está registrado no
-[HANDOFF](https://github.com/mschunke/gonfe/blob/main/HANDOFF.md), com o plano de
+[HANDOFF](https://github.com/sisgt-sistemas/gonfe/blob/main/HANDOFF.md), com o plano de
 cada item.
 
 ## Por que mais uma biblioteca
@@ -92,9 +92,10 @@ sete reais.
 nomes e na mesma ordem. Conferir contra o Manual de Orientação do Contribuinte é
 questão de ler lado a lado.
 
-**Sem CGO e quase sem dependências.** Uma única dependência externa, para ler
-arquivos PKCS#12 modernos. O mesmo binário roda em Linux, macOS e Windows, e
-compila em container `scratch`.
+**Sem CGO e quase sem dependências.** Duas dependências externas, em Go puro:
+uma para ler arquivos PKCS#12 modernos e o `rsc.io/qr`, para o QR Code do DACTE
+e do DAMDFE. Compila em container `scratch`. A plataforma suportada e
+testada é Linux.
 
 **Bytes preservados na assinatura.** A assinatura entra no documento sem
 reserializá-lo. O resumo criptográfico calculado aqui é exatamente o que a SEFAZ
@@ -123,7 +124,7 @@ acesso com o dígito verificador. `Validar` confere estrutura, dígitos
 verificadores e somatórios antes de gastar uma ida à SEFAZ.
 
 [:octicons-arrow-right-24: Comece pela primeira nota](primeira-nota.md){ .md-button .md-button--primary }
-[:octicons-arrow-right-24: Referência da API](https://pkg.go.dev/github.com/mschunke/gonfe){ .md-button }
+[:octicons-arrow-right-24: Referência da API](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe){ .md-button }
 
 ## Antes de produção
 

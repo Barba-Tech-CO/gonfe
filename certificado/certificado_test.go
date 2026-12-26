@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mschunke/gonfe/certificado"
-	"github.com/mschunke/gonfe/internal/certtest"
+	"github.com/sisgt-sistemas/gonfe/certificado"
+	"github.com/sisgt-sistemas/gonfe/internal/certtest"
 )
 
 func TestCarregarPKCS12(t *testing.T) {
@@ -258,6 +258,19 @@ func TestDescrever(t *testing.T) {
 	for _, trecho := range []string{"PADARIA DO ZE LTDA", "CNPJ", "12345678000195", certtest.NomeAC} {
 		if !strings.Contains(d, trecho) {
 			t.Errorf("Descrever() = %q, faltou %q", d, trecho)
+		}
+	}
+}
+
+// O CNPJ alfanumérico do exemplo da NT 2025.001: as letras não podem sumir na leitura do certificado, nem pelo
+// subjectAltName (OID 2.16.76.1.3.3) nem pelo sufixo do nome comum. Cada caminho é testado sozinho.
+func TestCNPJAlfanumericoDoCertificado(t *testing.T) {
+	for nome, opcoes := range map[string]certtest.Opcoes{
+		"subjectAltName": {RazaoSocial: "EMPRESA ALFA SA", CNPJ: "12ABC34501DE35", SemDocumentoNoNome: true},
+		"nome comum":     {RazaoSocial: "EMPRESA ALFA SA", CNPJ: "12ABC34501DE35", SemSubjectAltName: true},
+	} {
+		if got := certtest.MustGerar(opcoes).CNPJ(); got != "12ABC34501DE35" {
+			t.Errorf("%s: CNPJ = %q, queria 12ABC34501DE35", nome, got)
 		}
 	}
 }

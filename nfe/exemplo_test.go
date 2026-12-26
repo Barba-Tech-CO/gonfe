@@ -1,11 +1,12 @@
 package nfe_test
 
 import (
+	"errors"
 	"fmt"
 
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
 )
 
 // Este exemplo monta uma NF-e de venda com um item, calcula os totais e mostra
@@ -100,7 +101,8 @@ func ExampleNFe_Validar() {
 	n.InfNFe.Ide.DhEmi = tipos.DH("2026-03-04T14:20:00-03:00")
 	n.InfNFe.Emit.CNPJ = "12345678000100" // dígito verificador errado
 
-	erros, ok := n.Validar().(nfe.Erros)
+	var erros nfe.Erros
+	ok := errors.As(n.Validar(), &erros)
 	if !ok {
 		fmt.Println("sem erros")
 		return

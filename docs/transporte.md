@@ -247,6 +247,75 @@ canc, _ := cte.NovoCancelamento(cte.DadosCancelamento{
     [Documentos auxiliares](danfe.md#o-dacte-os), com o mesmo aviso de
     fidelidade dos demais.
 
+## CT-e Simplificado
+
+O CT-e Simplificado é o modelo 57 com raiz própria, `<CTeSimp>`: reúne num
+documento várias prestações de um mesmo tomador. Não há remetente, expedidor,
+recebedor nem destinatário; o tomador é declarado uma vez, a carga é descrita no
+conjunto, e cada entrega é um item `det`, com o trecho, o valor e o que ela leva.
+
+```go
+c := ctesimp.Novo() // finalidade 5, modal rodoviário, serviço normal
+
+ide := &c.InfCte.Ide
+ide.CFOP = "5353"
+ide.NatOp = "PRESTACAO DE SERVICO DE TRANSPORTE"
+ide.Serie, ide.NCT = 1, 1234
+ide.DhEmi = tipos.AgoraEm(uf.RS.Fuso())
+ide.TpAmb = cte.Homologacao
+ide.CMunEnv, ide.XMunEnv, ide.UFEnv = 4314902, "PORTO ALEGRE", "RS"
+ide.UFIni, ide.UFFim = "RS", "RS" // os municípios ficam em cada det
+
+c.InfCte.Emit = ctesimp.Emit{ /* a transportadora */ }
+c.InfCte.Toma = ctesimp.Toma{
+    Toma: cte.TomadorRemetente, IndIEToma: cte.ContribuinteICMS,
+    CNPJ: "11222333000181", IE: "1234567890", XNome: "INDUSTRIA REMETENTE SA",
+    EnderToma: cte.Endereco{ /* … */ },
+}
+c.InfCte.InfCarga = cte.InfCarga{
+    VCarga: tipos.Ptr(tipos.D("85000.00")), ProPred: "PECAS AUTOMOTIVAS",
+    InfQ: []cte.InfQ{{CUnid: cte.UnidadeKG, TpMed: "03", QCarga: tipos.D("4200.5")}},
+}
+c.InfCte.Det = []ctesimp.Det{{
+    CMunIni: 4314902, XMunIni: "PORTO ALEGRE", CMunFim: 4305108, XMunFim: "CAXIAS DO SUL",
+    Comp:   []cte.Componente{{XNome: "FRETE PESO", VComp: tipos.D("1500.00")}},
+    InfNFe: []ctesimp.InfNFe{{ChNFe: chaveDaNFe}},
+}}
+c.InfCte.InfModal.Rodo = &cte.Rodo{RNTRC: "12345678"}
+c.InfCte.Imp.ICMS.ICMS00 = &cte.ICMS00{ /* … */ }
+
+// O Preparar numera os itens, soma os componentes no vPrest de cada um e as
+// prestações no grupo total.
+assinado, err := c.AssinarCom(cert)
+```
+
+Cada item leva as NF-e (`infNFe`, com as unidades de carga ou de transporte) ou,
+na subcontratação e no redespacho, os CT-e anteriores (`infDocAnt`). Os eventos
+são os do pacote `cte`.
+
+A transmissão é a mesma chamada do CT-e: `sefaz.ClienteCTe.Autorizar` reconhece
+o `<CTeSimp>` e o envia à recepção própria do Simplificado (`CTeRecepcaoSimpV4`,
+NT 2024.002), e a resposta volta com o protocolo, que `ctesimp.MontarCTeSimpProc`
+junta ao documento.
+
+O IBS e a CBS vão por prestação (`Det.IBSCBS`), e o `Preparar` os soma no total
+(`IBSCBSTot`). O DACTE simplificado ainda não existe.
+
+## Reforma tributária no CT-e
+
+O CT-e, o CT-e OS e o CT-e Simplificado levam os grupos da reforma tributária
+do leiaute 4.00 (NT 2026.004 RTC), com os tipos no pacote `cte`: o `IBSCBS`
+(IBS da UF e do município e CBS, com diferimento, devolução, redução,
+tributação regular, compra governamental e estorno de crédito), o `vTotDFe`, o
+`vTPrestLiq`, a compra governamental, o pagamento antecipado, a multa e os
+juros, os pagamentos vinculados e, no CT-e e no Simplificado, a Nota Fiscal
+Fácil e o Provedor de Assinatura e Autorização.
+
+A biblioteca **não calcula** o imposto: quem emite informa base, alíquotas e
+valores, e o `Validar` confere a coerência (o `vIBS` é a soma do IBS da UF e do
+município; o total do Simplificado é a soma das prestações) e os padrões do
+esquema.
+
 ## MDF-e
 
 ```go
@@ -298,6 +367,19 @@ assinado, err := m.AssinarCom(cert)
 `Preparar` conta os documentos e preenche `qNFe`, `qCTe` e `qMDFe` sozinho. O
 **valor e o peso da carga não são calculados**: eles não saem dos documentos
 relacionados, e sim da pesagem e da nota de quem embarca.
+
+O `Preparar` também preenche o QR Code do DAMDFE (`infMDFeSupl`), que é
+obrigatório (rejeição 480): o endereço é um só, o do Portal na SVRS, nos dois
+ambientes (`mdfe.URLQRCode`), e o QR Code sai sempre com a chave atual. Na
+contingência offline (tpEmis 2) ele leva também o `sign`, a assinatura da chave
+pelo emitente, e é preenchido depois do `Preparar`:
+
+```go
+m.InfMDFe.Ide.TpEmis = mdfe.EmissaoContingencia
+m.Preparar()
+qr, _ := sefaz.QRCodeMDFeAssinado(m.InfMDFe.Ide.TpAmb, m.Chave(), cert)
+m.InfMDFeSupl = &mdfe.InfMDFeSupl{QrCodMDFe: qr}
+```
 
 ### Transmissão
 
@@ -359,8 +441,14 @@ Todos são transmitidos um a um — o MDF-e não tem lote de eventos:
 
 ```go
 ret, err := cliente.EnviarEvento(ctx, assinado)
-if ret.Registrado() { /* … */ }
+if ret.Registrado() {
+    proc, _ := sefaz.MontarProcEventoMDFe(assinado, ret) // o procEventoMDFe que se guarda
+}
 ```
+
+O retorno vai ao `procEventoMDFe` com os bytes que a SEFAZ mandou, e os eventos
+que a consulta devolve (`RetConsSitMDFe.ProcEventoMDFe`) também: `XML()` dá cada
+um pronto para guardar.
 
 !!! note "O encerramento tem código próprio"
 
@@ -382,17 +470,25 @@ Os detalhes de cada leiaute estão em [Documentos auxiliares](danfe.md).
 
 ## Estado da implementação
 
+"Homologação real" quer dizer transmitido à SEFAZ de homologação com
+certificado A1 real (novembro de 2026); "local", coberto por testes automatizados
+(montagem, validação, esquema oficial e respostas no leiaute da SEFAZ), sem
+transmissão.
+
 | Item | Situação |
 | --- | --- |
-| CT-e modelo 57, leiaute 4.00 | Modelo completo, modal rodoviário completo |
-| CT-e — eventos | Cancelamento, carta de correção e prestação em desacordo |
+| CT-e rodoviário normal, leiaute 4.00: autorização, QR Code, literal de homologação, A1 em BER | Homologação real |
+| CT-e — cancelamento, carta de correção e comprovante de entrega | Homologação real |
+| Conexão TLS com as raízes da ICP-Brasil e o certificado do cliente | Homologação real |
+| CT-e — insucesso de entrega, desacordo e os cancelamentos da entrega | Local |
+| CT-e em contingência na SVC (status 113/114, tpEmis 7 e 8) | Local |
 | CT-e — demais modais | Estruturas presentes, sem rodagem |
-| CT-e OS, modelo 67 | Modelo completo, sem rodagem em campo |
-| MDF-e modelo 58, leiaute 3.00 | Modelo completo, modal rodoviário completo |
-| MDF-e — eventos | Encerramento, cancelamento e inclusão de condutor |
-| DACTE, DACTE OS e DAMDFE em PDF | Completos — veja [Documentos auxiliares](danfe.md) |
-| Cliente SEFAZ do CT-e e do CT-e OS | Status, autorização e consulta |
-| Cliente SEFAZ do MDF-e | Status, autorização, consulta, eventos e não encerrados |
+| CT-e OS, modelo 67, e CT-e Simplificado | Local |
+| MDF-e modelo 58, leiaute 3.00: autorização, QR Code, não encerrados, encerramento, cancelamento, inclusão de condutor, procEventoMDFe | Local |
+| DACTE (A4, meia folha, dois por A4), DACTE OS, DAMDFE e comprovante de evento do CT-e | Local — veja [Documentos auxiliares](danfe.md) |
+
+A mesma tabela, com as receitas de cada fluxo, está no
+[llms.txt](https://github.com/sisgt-sistemas/gonfe/blob/main/llms.txt).
 
 !!! warning "Endereços dos serviços"
 
@@ -408,3 +504,6 @@ Os detalhes de cada leiaute estão em [Documentos auxiliares](danfe.md).
         },
     })
     ```
+
+    O CT-e Simplificado tem chave própria, `sefaz.ServicoCTeRecepcaoSimp`:
+    sobrepor a recepção do CT-e não muda o endereço dele.

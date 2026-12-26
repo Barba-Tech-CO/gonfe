@@ -1,7 +1,7 @@
 # Pacotes
 
 A referência completa da API está no
-[pkg.go.dev](https://pkg.go.dev/github.com/mschunke/gonfe). Esta página descreve
+[pkg.go.dev](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe). Esta página descreve
 a divisão de responsabilidades e como os pacotes se relacionam.
 
 ## Mapa
@@ -23,6 +23,7 @@ flowchart TD
     nfe --> evento
     nfe --> dfe
     cte --> cteos
+    cte --> ctesimp
 
     danfe --> nfe
     danfe --> cte
@@ -31,6 +32,7 @@ flowchart TD
 
     sefaz --> nfe
     sefaz --> cteos
+    sefaz --> ctesimp
     sefaz --> mdfe
     sefaz --> dfe
     sefaz --> cert
@@ -111,6 +113,13 @@ transportados, os componentes do frete e os modais. Veja
 CT-e Outros Serviços, modelo 67 — transporte de pessoas, de valores e excesso de
 bagagem. Tem raiz própria e importa do `cte` tudo o que os dois compartilham.
 
+### `ctesimp`
+
+CT-e Simplificado, modelo 57 com raiz própria (`<CTeSimp>`): várias prestações de
+um mesmo tomador num documento só, cada uma com o seu trecho, o seu valor e as
+NF-e ou os CT-e anteriores que leva. Modal rodoviário. Também importa do `cte` o
+que é comum.
+
 ### `mdfe`
 
 Manifesto de Documentos Fiscais modelo 58, leiaute 3.00, com o modal rodoviário
@@ -178,8 +187,8 @@ cliente.ConsumirDFe(ctx, ultimoNSU, aoReceber)
 
 O CT-e e o MDF-e têm endereços e nomes de serviço próprios, então têm clientes
 próprios: `sefaz.NovoClienteCTe` e `sefaz.NovoClienteMDFe`. O do CT-e atende aos
-dois modelos — 57 e 67 —, reconhecendo qual é pelo elemento raiz do documento
-assinado.
+dois modelos — 57 e 67 — e ao CT-e Simplificado (raiz `CTeSimp`, com recepção
+própria), reconhecendo qual é pelo elemento raiz do documento assinado.
 
 ## Blocos de base
 
@@ -221,11 +230,8 @@ Não são importáveis de fora do módulo, mas vale saber que existem:
 
 ## Estabilidade
 
-A biblioteca ainda não chegou à versão 1.0. Até lá, mudanças na API podem
-acontecer entre versões menores, sempre registradas no
-[CHANGELOG](https://github.com/mschunke/gonfe/blob/main/CHANGELOG.md). Fixe a
-versão no seu `go.mod` — o que o Go já faz por padrão — e leia o changelog antes
-de atualizar.
-
-Depois da 1.0, a compatibilidade seguirá as regras usuais do Go: nada de
-mudanças incompatíveis dentro da mesma versão maior.
+A compatibilidade segue as regras usuais do Go desde a 1.0: nada de mudança
+incompatível dentro da mesma versão maior. O que o leiaute obriga a deixar de
+usar fica, marcado `Deprecated`, e o `Validar` o recusa. Toda mudança está no
+[CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md),
+com a nota técnica de origem; leia-o antes de atualizar.

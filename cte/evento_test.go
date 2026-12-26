@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/internal/certtest"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/internal/certtest"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // chaveDoConhecimento é a chave de um CT-e do emitente de exemplo.
@@ -39,13 +39,14 @@ func TestNovoCancelamento(t *testing.T) {
 	if e.Chave() != chaveDoConhecimento {
 		t.Errorf("chave = %q", e.Chave())
 	}
-	// O Id tem 54 caracteres: ID + 6 do tipo + 44 da chave + 2 da sequência.
-	esperado := "ID110111" + chaveDoConhecimento + "01"
+	// O Id tem 55 caracteres: ID + 6 do tipo + 44 da chave + 3 da sequência (MOC 4.00, IP04; o esquema não aceita
+	// outro tamanho).
+	esperado := "ID110111" + chaveDoConhecimento + "001"
 	if e.InfEvento.Id != esperado {
 		t.Errorf("Id = %q, queria %q", e.InfEvento.Id, esperado)
 	}
-	if len(e.InfEvento.Id) != 54 {
-		t.Errorf("o Id tem %d caracteres, queria 54", len(e.InfEvento.Id))
+	if len(e.InfEvento.Id) != 55 {
+		t.Errorf("o Id tem %d caracteres, queria 55", len(e.InfEvento.Id))
 	}
 	if e.InfEvento.COrgao != uf.RS.Codigo() {
 		t.Errorf("cOrgao = %d", e.InfEvento.COrgao)
@@ -280,8 +281,8 @@ func TestSequenciaPadraoEhUm(t *testing.T) {
 	if e.InfEvento.NSeqEvento != 1 {
 		t.Errorf("nSeqEvento = %d, queria 1", e.InfEvento.NSeqEvento)
 	}
-	if !strings.HasSuffix(e.InfEvento.Id, "01") {
-		t.Errorf("Id = %q; a sequência deveria sair com dois dígitos", e.InfEvento.Id)
+	if !strings.HasSuffix(e.InfEvento.Id, "001") {
+		t.Errorf("Id = %q; a sequência deveria sair com três dígitos", e.InfEvento.Id)
 	}
 }
 

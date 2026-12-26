@@ -23,6 +23,10 @@ cobertura.*
 *.crt
 !testdata/**/*.pem
 !testdata/**/*.cer
+# Raízes públicas da ICP-Brasil (repositório do ITI, conferidas no icpbrasil/README.md) e a AC de teste: não são
+# segredo, e o go:embed precisa delas no módulo publicado.
+!icpbrasil/raizes/*.pem
+!icpbrasil/testdata/*.crt
 
 # XMLs gerados durante uso/testes manuais
 /tmp/

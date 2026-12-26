@@ -3,7 +3,7 @@ package cte
 import (
 	"encoding/xml"
 
-	"github.com/mschunke/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/tipos"
 )
 
 // CTe é o documento completo, correspondente ao elemento raiz <CTe>.
@@ -30,16 +30,23 @@ type InfCte struct {
 	Dest   *Dest  `xml:"dest,omitempty"`
 	VPrest VPrest `xml:"vPrest"`
 	Imp    Imp    `xml:"imp"`
+	// PgtoVinc são os pagamentos vinculados (reforma tributária).
+	PgtoVinc *PgtoVinc `xml:"pgtoVinc,omitempty"`
 	// InfCTeNorm descreve a prestação; presente nos CT-e normais e
 	// substitutos.
 	InfCTeNorm *InfCTeNorm `xml:"infCTeNorm,omitempty"`
 	// InfCteComp identifica o conhecimento complementado.
 	InfCteComp *InfCteComp `xml:"infCteComp,omitempty"`
-	// InfCteAnu identifica o conhecimento anulado.
-	InfCteAnu *InfCteAnu `xml:"infCteAnu,omitempty"`
+	// Deprecated: o leiaute 4.00 não tem o CT-e de anulação nem o grupo
+	// infCteAnu. O campo não sai no XML, e Validar o recusa.
+	InfCteAnu *InfCteAnu `xml:"-"`
 
 	AutXML     []AutXML    `xml:"autXML,omitempty"`
 	InfRespTec *InfRespTec `xml:"infRespTec,omitempty"`
+	// InfSolicNFF é a solicitação da Nota Fiscal Fácil.
+	InfSolicNFF *InfSolicNFF `xml:"infSolicNFF,omitempty"`
+	// InfPAA identifica o Provedor de Assinatura e Autorização.
+	InfPAA *InfPAA `xml:"infPAA,omitempty"`
 }
 
 // InfCTeSupl traz o QR Code do documento auxiliar.
@@ -117,6 +124,14 @@ type Ide struct {
 	DhCont *tipos.DataHora `xml:"dhCont,omitempty"`
 	// XJust é a justificativa da contingência.
 	XJust string `xml:"xJust,omitempty"`
+	// GCompraGov identifica a compra governamental (reforma tributária).
+	GCompraGov *CompraGov `xml:"gCompraGov,omitempty"`
+	// TpPagAnt é o tipo de pagamento antecipado: 1 ou 3.
+	TpPagAnt string `xml:"tpPagAnt,omitempty"`
+	// GPagAntecipado aponta o documento do pagamento antecipado.
+	GPagAntecipado *PagAntecipado `xml:"gPagAntecipado,omitempty"`
+	// GMultaJuros aponta o CT-e de referência da multa e dos juros.
+	GMultaJuros *MultaJuros `xml:"gMultaJuros,omitempty"`
 }
 
 // Toma3 aponta o tomador entre as partes já identificadas no conhecimento.
@@ -128,7 +143,7 @@ type Toma3 struct {
 // destinatário.
 type Toma4 struct {
 	Toma      Tomador   `xml:"toma"`
-	CNPJ      string    `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ      string    `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF       string    `xml:"CPF,omitempty" norm:"num"`
 	IE        string    `xml:"IE,omitempty" norm:"upper"`
 	XNome     string    `xml:"xNome"`
@@ -219,14 +234,33 @@ type ObsCampo struct {
 
 // Emit é o emitente do conhecimento — a transportadora.
 type Emit struct {
-	CNPJ      string   `xml:"CNPJ,omitempty" norm:"num"`
-	CPF       string   `xml:"CPF,omitempty" norm:"num"`
-	IE        string   `xml:"IE" norm:"upper"`
-	IEST      string   `xml:"IEST,omitempty" norm:"upper"`
-	XNome     string   `xml:"xNome"`
-	XFant     string   `xml:"xFant,omitempty"`
-	EnderEmit Endereco `xml:"enderEmit"`
-	CRT       string   `xml:"CRT,omitempty"`
+	CNPJ      string           `xml:"CNPJ,omitempty" norm:"alnum"`
+	CPF       string           `xml:"CPF,omitempty" norm:"num"`
+	IE        string           `xml:"IE" norm:"upper"`
+	IEST      string           `xml:"IEST,omitempty" norm:"upper"`
+	XNome     string           `xml:"xNome"`
+	XFant     string           `xml:"xFant,omitempty"`
+	EnderEmit EnderecoEmitente `xml:"enderEmit"`
+	// CRT é o regime tributário do emitente (TCRT): obrigatório no leiaute 4.00.
+	CRT string `xml:"CRT"`
+}
+
+// EnderecoEmitente é o endereço do emitente (TEndeEmi): sem país, que é sempre o Brasil, e com o telefone.
+type EnderecoEmitente struct {
+	XLgr    string `xml:"xLgr"`
+	Nro     string `xml:"nro"`
+	XCpl    string `xml:"xCpl,omitempty"`
+	XBairro string `xml:"xBairro"`
+	CMun    int    `xml:"cMun"`
+	XMun    string `xml:"xMun"`
+	CEP     string `xml:"CEP,omitempty" norm:"num"`
+	UF      string `xml:"UF" norm:"upper"`
+	Fone    string `xml:"fone,omitempty" norm:"num"`
+}
+
+// Endereco é o endereço do emitente na forma comum, para validar como os outros.
+func (e EnderecoEmitente) Endereco() Endereco {
+	return Endereco{XLgr: e.XLgr, Nro: e.Nro, XCpl: e.XCpl, XBairro: e.XBairro, CMun: e.CMun, XMun: e.XMun, CEP: e.CEP, UF: e.UF}
 }
 
 // As quatro partes do transporte têm os mesmos campos, mas o esquema dá um
@@ -236,7 +270,7 @@ type Emit struct {
 
 // Rem é o remetente da carga.
 type Rem struct {
-	CNPJ      string    `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ      string    `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF       string    `xml:"CPF,omitempty" norm:"num"`
 	IE        string    `xml:"IE,omitempty" norm:"upper"`
 	XNome     string    `xml:"xNome"`
@@ -248,7 +282,7 @@ type Rem struct {
 
 // Exped é o expedidor da carga.
 type Exped struct {
-	CNPJ       string    `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ       string    `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF        string    `xml:"CPF,omitempty" norm:"num"`
 	IE         string    `xml:"IE,omitempty" norm:"upper"`
 	XNome      string    `xml:"xNome"`
@@ -259,7 +293,7 @@ type Exped struct {
 
 // Receb é o recebedor da carga.
 type Receb struct {
-	CNPJ       string    `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ       string    `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF        string    `xml:"CPF,omitempty" norm:"num"`
 	IE         string    `xml:"IE,omitempty" norm:"upper"`
 	XNome      string    `xml:"xNome"`
@@ -270,7 +304,7 @@ type Receb struct {
 
 // Dest é o destinatário da carga.
 type Dest struct {
-	CNPJ      string    `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ      string    `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF       string    `xml:"CPF,omitempty" norm:"num"`
 	IE        string    `xml:"IE,omitempty" norm:"upper"`
 	XNome     string    `xml:"xNome"`
@@ -296,13 +330,13 @@ type Endereco struct {
 
 // AutXML autoriza um CNPJ ou CPF a obter o XML do conhecimento.
 type AutXML struct {
-	CNPJ string `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ string `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF  string `xml:"CPF,omitempty" norm:"num"`
 }
 
 // InfRespTec identifica o responsável técnico pelo sistema emissor.
 type InfRespTec struct {
-	CNPJ     string `xml:"CNPJ" norm:"num"`
+	CNPJ     string `xml:"CNPJ" norm:"alnum"`
 	XContato string `xml:"xContato"`
 	Email    string `xml:"email"`
 	Fone     string `xml:"fone" norm:"num"`
@@ -314,6 +348,8 @@ type InfRespTec struct {
 type VPrest struct {
 	// VTPrest é o valor total da prestação.
 	VTPrest tipos.Decimal `xml:"vTPrest" dec:"2"`
+	// VTPrestLiq é o valor da prestação sem os tributos (reforma tributária).
+	VTPrestLiq *tipos.Decimal `xml:"vTPrestLiq,omitempty" dec:"2"`
 	// VRec é o valor a receber.
 	VRec tipos.Decimal `xml:"vRec" dec:"2"`
 	// Comp detalha os componentes do frete.
@@ -332,15 +368,19 @@ type Imp struct {
 	VTotTrib   *tipos.Decimal `xml:"vTotTrib,omitempty" dec:"2"`
 	InfAdFisco string         `xml:"infAdFisco,omitempty"`
 	ICMSUFFim  *ICMSUFFim     `xml:"ICMSUFFim,omitempty"`
+	// IBSCBS é o IBS e a CBS da prestação (reforma tributária).
+	IBSCBS *IBSCBS `xml:"IBSCBS,omitempty"`
+	// VTotDFe é o valor total do documento com os tributos da reforma.
+	VTotDFe *tipos.Decimal `xml:"vTotDFe,omitempty" dec:"2"`
 }
 
 // InfCteComp identifica o conhecimento que está sendo complementado.
 type InfCteComp struct {
-	Chave string `xml:"chCTe" norm:"num"`
+	Chave string `xml:"chCTe" norm:"alnum"`
 }
 
 // InfCteAnu identifica o conhecimento anulado.
 type InfCteAnu struct {
-	Chave string     `xml:"chCte" norm:"num"`
+	Chave string     `xml:"chCte" norm:"alnum"`
 	DEmi  tipos.Data `xml:"dEmi"`
 }

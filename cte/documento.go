@@ -5,15 +5,16 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // VersaoModal é a versão do grupo específico do modal.
@@ -56,7 +57,7 @@ func Novo(modal Modal) *CTe {
 	}
 }
 
-// Chave devolve a chave de acesso de 44 dígitos, extraída do atributo Id.
+// Chave devolve a chave de acesso de 44 posições, extraída do atributo Id.
 func (c *CTe) Chave() string { return strings.TrimPrefix(c.InfCte.Id, "CTe") }
 
 // Modal devolve o meio de transporte da prestação.
@@ -210,8 +211,11 @@ func LerCTeProc(dados []byte) (*CTe, *ProtCTe, error) {
 		return nil, nil, err
 	}
 	recorte, err := recortar(dados, "protCTe")
+	if errors.Is(err, errAusente) {
+		return c, nil, nil // Sem protocolo: o documento ainda não foi autorizado.
+	}
 	if err != nil {
-		return c, nil, nil
+		return c, nil, err
 	}
 	var prot ProtCTe
 	if err := xml.Unmarshal(recorte, &prot); err != nil {
@@ -307,6 +311,9 @@ func XMLDeclarado(documento []byte) []byte {
 
 // recortar isola o primeiro elemento com o nome informado, preservando os bytes
 // originais.
+// errAusente é o elemento que o documento não traz; elemento aberto e não fechado é outro erro.
+var errAusente = errors.New("elemento ausente")
+
 func recortar(dados []byte, nome string) ([]byte, error) {
 	s := string(dados)
 	abertura := -1
@@ -316,7 +323,7 @@ func recortar(dados []byte, nome string) ([]byte, error) {
 		}
 	}
 	if abertura < 0 {
-		return nil, fmt.Errorf("cte: o documento não contém um elemento <%s>", nome)
+		return nil, fmt.Errorf("cte: o documento não contém um elemento <%s>: %w", nome, errAusente)
 	}
 	fechamento := "</" + nome + ">"
 	fim := strings.LastIndex(s, fechamento)

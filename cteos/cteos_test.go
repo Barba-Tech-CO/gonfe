@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/cteos"
-	"github.com/mschunke/gonfe/internal/certtest"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/cteos"
+	"github.com/sisgt-sistemas/gonfe/internal/certtest"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 const cnpjTransportadora = "12345678000195"
@@ -41,10 +41,10 @@ func fretamentoExemplo() *cteos.CTeOS {
 		IE:    "0961234567",
 		XNome: "VIACAO EXEMPLO LTDA",
 		XFant: "EXEMPLO TURISMO",
-		EnderEmit: cte.Endereco{
+		CRT:   "3",
+		EnderEmit: cte.EnderecoEmitente{
 			XLgr: "AVENIDA DAS INDUSTRIAS", Nro: "2000", XBairro: "DISTRITO INDUSTRIAL",
 			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91150000", UF: "RS",
-			CPais: 1058, XPais: "BRASIL",
 		},
 	}
 	c.InfCte.Toma = &cteos.Toma{
@@ -58,7 +58,7 @@ func fretamentoExemplo() *cteos.CTeOS {
 	}
 
 	c.InfCte.VPrest.Comp = []cte.Componente{
-		{XNome: "SERVICO DE FRETAMENTO", VComp: tipos.D("2400.00")},
+		{XNome: "FRETAMENTO", VComp: tipos.D("2400.00")},
 		{XNome: "PEDAGIO", VComp: tipos.D("100.00")},
 	}
 
@@ -69,17 +69,17 @@ func fretamentoExemplo() *cteos.CTeOS {
 	}
 
 	c.InfCte.InfCTeNorm.InfServico = cteos.InfServico{
-		XDescServ: "FRETAMENTO EVENTUAL DE ONIBUS PARA EXCURSAO",
+		XDescServ: "FRETAMENTO EVENTUAL DE ONIBUS",
 		InfQ:      &cteos.InfQ{QCarga: tipos.D("42")},
 	}
 	c.InfCte.InfCTeNorm.InfModal.RodoOS = &cteos.RodoOS{
-		TAF: "1234567890",
+		TAF: "123456789012",
 		Veic: &cteos.Veiculo{
 			Placa: "ABC1D23", RENAVAM: "12345678901", UF: "RS",
 			Prop: &cteos.Proprietario{
-				CNPJ: "99999999000191", TAF: "9876543210",
+				CNPJ: "99999999000191", TAF: "987654321098",
 				XNome: "LOCADORA DE ONIBUS EXEMPLO LTDA", IE: "0987654321",
-				UF: "RS", TpProp: cteos.ProprietarioOutrosOperadores,
+				UF: "RS", TpProp: cteos.ProprietarioOutros,
 			},
 		},
 		InfFretamento: &cteos.InfFretamento{
@@ -87,6 +87,7 @@ func fretamentoExemplo() *cteos.CTeOS {
 			DhViagem:     tipos.Ptr(tipos.DH("2026-03-06T05:00:00-03:00")),
 		},
 	}
+	c.InfCte.Ide.InfPercurso = []cteos.Percurso{{UFPer: "SC"}}
 	return c
 }
 
@@ -150,7 +151,7 @@ func TestXMLTemARaizPropria(t *testing.T) {
 		t.Fatalf("XML: %v", err)
 	}
 
-	if !bytes.Contains(documento, []byte(`<CTeOS xmlns="`+cteos.Espaco+`">`)) {
+	if !bytes.Contains(documento, []byte(`<CTeOS xmlns="`+cteos.Espaco+`" versao="`+cteos.Versao+`">`)) {
 		t.Errorf("a raiz não é <CTeOS> no namespace do CT-e:\n%s", primeiros(documento, 200))
 	}
 	// O bloco assinado mantém o nome infCte, igual ao do modelo 57.
@@ -375,6 +376,18 @@ func TestValidarPegaOsErros(t *testing.T) {
 		{"sem descrição do serviço", func(c *cteos.CTeOS) {
 			c.InfCte.InfCTeNorm.InfServico.XDescServ = ""
 		}, "infCTeNorm.infServico.xDescServ"},
+		{"tipo de proprietário fora do leiaute", func(c *cteos.CTeOS) {
+			c.InfCte.InfCTeNorm.InfModal.RodoOS.Veic.Prop.TpProp = "3"
+		}, "infCTeNorm.infModal.rodoOS.veic.prop.tpProp"},
+		{"descrição do serviço além de 30", func(c *cteos.CTeOS) {
+			c.InfCte.InfCTeNorm.InfServico.XDescServ = strings.Repeat("A", 31)
+		}, "infCTeNorm.infServico.xDescServ"},
+		{"nome do componente além de 15", func(c *cteos.CTeOS) {
+			c.InfCte.VPrest.Comp[0].XNome = strings.Repeat("A", 16)
+		}, "vPrest.Comp[0].xNome"},
+		{"sem regime tributário", func(c *cteos.CTeOS) {
+			c.InfCte.Emit.CRT = ""
+		}, "emit.CRT"},
 		{"sem TAF nem registro estadual", func(c *cteos.CTeOS) {
 			c.InfCte.InfCTeNorm.InfModal.RodoOS.TAF = ""
 		}, "infCTeNorm.infModal.rodoOS"},
@@ -405,6 +418,31 @@ func TestValidarPegaOsErros(t *testing.T) {
 		{"veículo sem placa", func(c *cteos.CTeOS) {
 			c.InfCte.InfCTeNorm.InfModal.RodoOS.Veic.Placa = ""
 		}, "infCTeNorm.infModal.rodoOS.veic.placa"},
+		// Os tipos compartilhados com o CT-e admitem campos que o leiaute do OS não tem.
+		{"entrega prevista do CT-e", func(c *cteos.CTeOS) {
+			c.InfCte.Compl = &cte.Compl{Entrega: &cte.Entrega{}}
+		}, "compl.Entrega"},
+		{"fluxo da carga do CT-e", func(c *cteos.CTeOS) {
+			c.InfCte.Compl = &cte.Compl{Fluxo: &cte.Fluxo{XOrig: "POA"}}
+		}, "compl.fluxo"},
+		{"município de origem do cálculo", func(c *cteos.CTeOS) {
+			c.InfCte.Compl = &cte.Compl{OrigCalc: "PORTO ALEGRE"}
+		}, "compl.origCalc"},
+		{"município de destino do cálculo", func(c *cteos.CTeOS) {
+			c.InfCte.Compl = &cte.Compl{DestCalc: "CAXIAS DO SUL"}
+		}, "compl.destCalc"},
+		{"emitente com CPF", func(c *cteos.CTeOS) {
+			c.InfCte.Emit.CPF = "52998224725"
+		}, "emit.CPF"},
+		{"ICMS60 do CT-e", func(c *cteos.CTeOS) {
+			c.InfCte.Imp.ICMS = cte.ICMS{ICMS60: &cte.ICMS60{CST: "60"}}
+		}, "imp.ICMS.ICMS60"},
+		{"indAlteraToma do CT-e", func(c *cteos.CTeOS) {
+			c.InfCte.InfCTeNorm.InfCteSub = &cte.InfCteSub{
+				ChCte: "43260312345678000195570010000009871122334411", IndAlteraToma: "1",
+			}
+		}, "infCTeNorm.infCteSub.indAlteraToma"},
+		{"CT-e OS de anulação", func(c *cteos.CTeOS) { c.InfCte.Ide.TpCTe = cte.TipoCTe("2") }, "ide.tpCTe"},
 	}
 
 	for _, caso := range casos {
@@ -495,7 +533,7 @@ func TestTransporteDeValores(t *testing.T) {
 	c.InfCte.VPrest = base.InfCte.VPrest
 	c.InfCte.Imp = base.InfCte.Imp
 	c.InfCte.InfCTeNorm.InfServico = cteos.InfServico{
-		XDescServ: "TRANSPORTE DE VALORES ENTRE AGENCIAS",
+		XDescServ: "TRANSPORTE DE VALORES",
 		InfQ:      &cteos.InfQ{QCarga: tipos.D("3")},
 	}
 	c.InfCte.InfCTeNorm.InfModal.RodoOS = &cteos.RodoOS{

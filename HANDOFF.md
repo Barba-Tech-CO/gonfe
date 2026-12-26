@@ -22,9 +22,10 @@ falta, em ordem de prioridade.
 Mais distribuição de DF-e (só da NF-e), inutilização de numeração e consulta de
 cadastro.
 
-A suíte passa em Linux, macOS e Windows, nas versões 1.23, 1.24 e estável do Go.
-O CI roda `gofmt`, `go vet`, `staticcheck`, `govulncheck`, detector de corrida e
-cobertura.
+O CI roda a cada push em `develop`, só no Linux e todo no container de
+`docker/dev`: o `make ci` (`gofmt`, `go vet`, golangci-lint com o
+`staticcheck`, testes), o `go.mod` arrumado, o detector de corrida, a
+cobertura e o `govulncheck`.
 
 ## Convenções que o código segue
 
@@ -46,9 +47,10 @@ primeira linha.
    que faz o resumo criptográfico daqui bater com o que a SEFAZ recalcula. Nunca
    reserialize um documento já assinado.
 
-4. **Sem CGO, e uma dependência externa só** (`go-pkcs12`). O escritor de PDF, a
-   canonicalização C14N, o cliente SOAP e o Code 128 são todos próprios por causa
-   disso.
+4. **Sem CGO, e duas dependências pequenas em Go puro** (`go-pkcs12` e o
+   `rsc.io/qr`, para o QR Code obrigatório do DACTE e do DAMDFE). O escritor de
+   PDF, a canonicalização C14N, o cliente SOAP e o Code 128 são todos próprios
+   por causa disso.
 
 5. **Normalização por tag.** `norm:"num"` mantém só dígitos, `norm:"upper"` força
    maiúsculas, `norm:"-"` não toca. Campos que a SEFAZ compara caractere a
@@ -127,9 +129,9 @@ existe, é preencher o padrão.
 - **MDF-e — inclusão de DF-e (110115).** O enum `EventoInclusaoDFe` já está em
   `mdfe/evento.go` sem construtor. Copie `NovaInclusaoCondutor` e escreva o
   detalhamento, com o município de descarregamento e as chaves.
-- **CT-e — comprovante de entrega eletrônico e seu cancelamento.** São os eventos
-  mais usados depois do cancelamento. Vão em `cte/evento.go`, no padrão de
-  `NovoDesacordo`.
+- **MDF-e — validação dos eventos contra o esquema.** O CT-e tem
+  `xsd.ValidarEventoCTe` e um gate que exige o teste de cada construtor; o
+  MDF-e ainda não.
 - **CT-e — EPEC e registro multimodal.**
 - **NF-e — EPEC (110140).** Hoje a contingência EPEC não tem como ser registrada.
 
@@ -170,6 +172,14 @@ libxml2 via CGO — o que colide frontalmente com a convenção 4. Três saídas
 
 Decida isto explicitamente antes de começar: é a escolha que mais mexe na
 identidade do projeto.
+
+**Decidido no fork `sisgt-sistemas/gonfe` (2026-11-13):** a validação contra
+o XSD é ferramenta de teste, no pacote `xsd`, que embute os esquemas oficiais
+e chama o `xmllint` como processo externo: o núcleo continua sem CGO, e a
+emissão continua validando em Go pelo `Validar()` de cada documento. O primeiro
+uso já achou três desvios do CT-e, corrigidos: o endereço do emitente não leva
+país (`TEndeEmi`, agora `cte.EnderecoEmitente`), o `CRT` é obrigatório, e as
+alíquotas do ICMS têm duas casas (`TDec_0302`).
 
 ### 5. Distribuição de DF-e do CT-e e do MDF-e
 

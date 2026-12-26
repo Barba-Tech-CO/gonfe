@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- **Go 1.23** ou mais recente.
+- **Go 1.26** ou mais recente.
 - Um **certificado digital A1** da ICP-Brasil, em arquivo `.pfx` ou `.p12`, com
   a senha.
 - Para NFC-e, o **CSC** — Código de Segurança do Contribuinte — emitido pela
@@ -14,12 +14,13 @@ biblioteca não usa CGO.
 ## Adicionando ao projeto
 
 ```bash
-go get github.com/mschunke/gonfe
+go get github.com/sisgt-sistemas/gonfe
 ```
 
-Isso traz também a única dependência externa,
+Isso traz também as duas dependências externas, em Go puro:
 `software.sslmate.com/src/go-pkcs12`, usada para ler arquivos PKCS#12 cifrados
-com os algoritmos modernos que as autoridades certificadoras emitem hoje.
+com os algoritmos modernos que as autoridades certificadoras emitem hoje, e
+`rsc.io/qr`, que codifica o QR Code do DACTE e do DAMDFE.
 
 ## Conferindo a instalação
 
@@ -28,7 +29,7 @@ serviço da sua SEFAZ. Essa chamada exercita o carregamento do certificado, a
 autenticação mútua TLS e o endereço do serviço, tudo de uma vez:
 
 ```bash
-go run github.com/mschunke/gonfe/exemplos/status-servico@latest \
+go run github.com/sisgt-sistemas/gonfe/exemplos/status-servico@latest \
   -cert ./certificado.pfx -uf RS
 ```
 
@@ -74,7 +75,7 @@ tudo certo: o ambiente está em operação
 Sem CGO, a compilação estática é direta:
 
 ```dockerfile
-FROM golang:1.24 AS build
+FROM golang:1.26 AS build
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -o /bin/emissor ./cmd/emissor

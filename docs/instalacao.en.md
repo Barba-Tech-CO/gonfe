@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- **Go 1.23** or newer.
+- **Go 1.26** or newer.
 - An **A1 digital certificate** from ICP-Brasil, as a `.pfx` or `.p12` file,
   with its password.
 - For NFC-e, the **CSC** — Código de Segurança do Contribuinte — issued by your
@@ -14,12 +14,13 @@ the library does not use CGO.
 ## Adding it to your project
 
 ```bash
-go get github.com/mschunke/gonfe
+go get github.com/sisgt-sistemas/gonfe
 ```
 
-That also pulls in the single external dependency,
+That also pulls in the two external dependencies, both pure Go:
 `software.sslmate.com/src/go-pkcs12`, used to read PKCS#12 files encrypted with
-the modern algorithms certificate authorities issue today.
+the modern algorithms certificate authorities issue today, and `rsc.io/qr`,
+which encodes the QR Code on the DACTE and the DAMDFE.
 
 ## Checking the installation
 
@@ -28,7 +29,7 @@ status. That single call exercises certificate loading, mutual TLS
 authentication and the service endpoint all at once:
 
 ```bash
-go run github.com/mschunke/gonfe/exemplos/status-servico@latest \
+go run github.com/sisgt-sistemas/gonfe/exemplos/status-servico@latest \
   -cert ./certificado.pfx -uf RS
 ```
 
@@ -74,7 +75,7 @@ tudo certo: o ambiente está em operação
 With no CGO, static compilation is straightforward:
 
 ```dockerfile
-FROM golang:1.24 AS build
+FROM golang:1.26 AS build
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -o /bin/emissor ./cmd/emissor

@@ -2,7 +2,7 @@
 
 Thank you for your interest. This page summarises what is useful to contribute
 and how; the full document is in
-[CONTRIBUTING.md](https://github.com/mschunke/gonfe/blob/main/CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/sisgt-sistemas/gonfe/blob/main/CONTRIBUTING.md).
 
 ## What helps most
 
@@ -20,7 +20,7 @@ Nacional and tax substitution. Deferral, interstate splitting, exports and
 state-specific regimes have seen less use.
 
 **The pending items.** The technical plan for each is in the
-[HANDOFF](https://github.com/mschunke/gonfe/blob/main/HANDOFF.md), with where to
+[HANDOFF](https://github.com/sisgt-sistemas/gonfe/blob/main/HANDOFF.md), with where to
 change things, the traps already paid for, and how to know you are done. Before
 starting anything large, open an issue to agree on the approach — the shared
 infrastructure already exists and is worth reusing.
@@ -28,18 +28,15 @@ infrastructure already exists and is worth reusing.
 ## Running the tests
 
 ```bash
-git clone https://github.com/mschunke/gonfe
+git clone https://github.com/sisgt-sistemas/gonfe
 cd gonfe
 go test ./...
 ```
 
-Everything CI checks:
-
-```bash
-gofmt -l .            # must list nothing
-go vet ./...
-go test -race ./...
-```
+For development, everything runs in the `docker/dev` container through the
+`Makefile`: `make image` once, then `make ci`, the gate (formatting, vet,
+golangci-lint and tests, with the `xmllint` that checks documents against the
+official schemas). Without `xmllint`, those tests are skipped.
 
 The tests do not reach the internet and do not need a real certificate: the
 internal `certtest` package generates synthetic certificates, and the SEFAZ
@@ -54,6 +51,10 @@ client is exercised against an `httptest.Server`.
 - **Comments explain why**, not what.
 - **Errors carry context**: wrap with `%w` and say which field, file or endpoint
   failed.
+- **Fields come from the XSD**: name, order, length and decimal places follow
+  the official schema, and every document has a test against it.
+- **A new rule brings a test**, seen failing once before the pull request.
+- **Commits follow Conventional Commits**, on a branch from `develop`.
 
 ## Tests that prove something
 
@@ -85,4 +86,4 @@ than a missing one.
 
 If you find a vulnerability — something that lets someone forge a signature, or
 leak the private key or the CSC — do not open a public issue. See
-[SECURITY.md](https://github.com/mschunke/gonfe/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/sisgt-sistemas/gonfe/blob/main/SECURITY.md).

@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
 )
 
 // TextoCondicaoDeUso é a cláusula legal que o campo xCondUso da carta de
@@ -32,7 +32,7 @@ var ErrDadosInvalidos = errors.New("evento: dados inválidos")
 
 // comum reúne os campos que todo evento exige.
 type comum struct {
-	// Chave é a chave de acesso de 44 dígitos da nota.
+	// Chave é a chave de acesso de 44 posições da nota.
 	Chave string
 	// CNPJ de quem registra o evento. Informe CNPJ ou CPF.
 	CNPJ string

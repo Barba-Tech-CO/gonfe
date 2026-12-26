@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/cteos"
-	"github.com/mschunke/gonfe/danfe"
-	"github.com/mschunke/gonfe/internal/certtest"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/cteos"
+	"github.com/sisgt-sistemas/gonfe/danfe"
+	"github.com/sisgt-sistemas/gonfe/internal/certtest"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // fretamentoExemplo monta um CT-e OS de transporte de pessoas — o caso com mais
@@ -32,10 +32,9 @@ func fretamentoExemplo(referenciados int) *cteos.CTeOS {
 	c.InfCte.Emit = cte.Emit{
 		CNPJ: cnpjExemplo, IE: "0961234567",
 		XNome: "VIACAO EXEMPLO LTDA", XFant: "EXEMPLO TURISMO",
-		EnderEmit: cte.Endereco{
+		EnderEmit: cte.EnderecoEmitente{
 			XLgr: "AVENIDA DAS INDUSTRIAS", Nro: "2000", XBairro: "DISTRITO INDUSTRIAL",
 			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91150000", UF: "RS",
-			CPais: 1058, XPais: "BRASIL",
 		},
 	}
 	c.InfCte.Toma = &cteos.Toma{
@@ -70,7 +69,7 @@ func fretamentoExemplo(referenciados int) *cteos.CTeOS {
 			Prop: &cteos.Proprietario{
 				CNPJ: "99999999000191", TAF: "9876543210",
 				XNome: "LOCADORA DE ONIBUS EXEMPLO LTDA", IE: "0987654321",
-				UF: "RS", TpProp: cteos.ProprietarioOutrosOperadores,
+				UF: "RS", TpProp: cteos.ProprietarioOutros,
 			},
 		},
 		InfFretamento: &cteos.InfFretamento{
@@ -93,6 +92,10 @@ func fretamentoExemplo(referenciados int) *cteos.CTeOS {
 	}
 	c.InfCte.InfCTeNorm.InfDocRef = docs
 	c.InfCte.Compl = &cte.Compl{XObs: "Embarque as 05h no terminal rodoviario."}
+	c.InfCte.Ide.InfPercurso = []cteos.Percurso{{UFPer: "SC"}, {UFPer: "PR"}}
+	c.InfCte.Emit.EnderEmit.Fone = "5133330000"
+	c.InfCTeSupl = &cteos.InfCTeSupl{QrCodCTe: "https://dfe-portal.svrs.rs.gov.br/cte/qrCode?chCTe=43260312345678000195670010000004321556677880&tpAmb=2"}
+	c.InfCte.Imp.InfTribFed = &cteos.InfTribFed{VPIS: tipos.Ptr(tipos.D("16.25")), VCOFINS: tipos.Ptr(tipos.D("75.00"))}
 	return c
 }
 
@@ -202,8 +205,8 @@ func TestDACTEOSPaginaAutomaticamente(t *testing.T) {
 	if paginasDe(longo) < 2 {
 		t.Errorf("150 documentos saíram em %d página(s)", paginasDe(longo))
 	}
-	conferirCabeNaPagina(t, "DACTE OS com 150 referenciados", longo)
-	conferirCabeNaPagina(t, "DACTE OS com 2 referenciados", curto)
+	conferirCabeNaPagina(t, "DACTE OS com 150 referenciados", longo, true)
+	conferirCabeNaPagina(t, "DACTE OS com 2 referenciados", curto, true)
 }
 
 func TestDACTEOSSemReferenciados(t *testing.T) {
@@ -288,5 +291,17 @@ func TestDACTEOSSemPanicoComDocumentoMinimo(t *testing.T) {
 		t.Fatalf("DACTEOS mínimo: %v", err)
 	}
 	conferirPDF(t, dados)
-	conferirCabeNaPagina(t, "DACTE OS mínimo", dados)
+	conferirCabeNaPagina(t, "DACTE OS mínimo", dados, true)
+}
+
+func TestDACTEOSMostraOsTributosFederais(t *testing.T) {
+	dados, err := danfe.GerarDACTEOS(procOSDe(t, fretamentoExemplo(1)), danfe.Opcoes{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, trecho := range []string{"TRIBUTOS FEDERAIS", "16,25", "75,00"} {
+		if !bytes.Contains(dados, []byte(trecho)) {
+			t.Errorf("falta %q", trecho)
+		}
+	}
 }

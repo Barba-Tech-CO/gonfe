@@ -10,12 +10,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mschunke/gonfe/certificado"
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/mdfe"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/certificado"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/mdfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
 )
 
 // ServicoMDFe identifica um serviço web do MDF-e.
@@ -171,9 +172,9 @@ func NovoClienteMDFe(cfg ConfigMDFe) (*ClienteMDFe, error) {
 		}
 		configTLS := cfg.TLS
 		if configTLS == nil {
-			configTLS = &tls.Config{
-				Certificates: []tls.Certificate{cfg.Certificado.TLS()},
-				MinVersion:   tls.VersionTLS12,
+			var err error
+			if configTLS, err = ConfigTLS(cfg.Certificado.TLS()); err != nil {
+				return nil, err
 			}
 		}
 		cliente = &http.Client{Transport: &http.Transport{
@@ -269,6 +270,21 @@ type ProcEventoMDFe struct {
 	Versao    string        `xml:"versao,attr"`
 	Evento    *mdfe.Evento  `xml:"eventoMDFe,omitempty"`
 	RetEvento RetEventoMDFe `xml:"retEventoMDFe"`
+	// Conteudo são os bytes do evento e do retorno como a SEFAZ os devolveu: é o que [ProcEventoMDFe.XML] guarda.
+	Conteudo []byte `xml:",innerxml"`
+}
+
+// XML devolve o procEventoMDFe inteiro, com os bytes da SEFAZ, pronto para guardar.
+func (p ProcEventoMDFe) XML() []byte {
+	versao := p.Versao
+	if versao == "" {
+		versao = mdfe.Versao
+	}
+	var b bytes.Buffer
+	b.WriteString(`<procEventoMDFe xmlns="` + mdfe.Espaco + `" versao="` + versao + `">`)
+	b.Write(p.Conteudo)
+	b.WriteString(`</procEventoMDFe>`)
+	return b.Bytes()
 }
 
 // RetEventoMDFe é a resposta do registro de um evento.
@@ -276,6 +292,41 @@ type RetEventoMDFe struct {
 	XMLName   xml.Name         `xml:"retEventoMDFe"`
 	Versao    string           `xml:"versao,attr"`
 	InfEvento InfRetEventoMDFe `xml:"infEvento"`
+	// Bruto é o retEventoMDFe como a SEFAZ o devolveu: é o que vai no procEventoMDFe.
+	Bruto []byte `xml:"-"`
+}
+
+func (r *RetEventoMDFe) guardarBruto(b []byte) { r.Bruto = append([]byte(nil), b...) }
+
+// MontarProcEventoMDFe junta o evento assinado com o retorno da SEFAZ no procEventoMDFe, o arquivo que o emitente
+// guarda (do encerramento, do cancelamento, da inclusão de condutor). Os bytes do evento assinado e os do retorno
+// são preservados, para a assinatura continuar conferindo.
+func MontarProcEventoMDFe(eventoAssinado []byte, ret *RetEventoMDFe) ([]byte, error) {
+	if ret == nil {
+		return nil, errors.New("sefaz: retorno do evento ausente")
+	}
+	recorte, err := extrairElemento(eventoAssinado, "eventoMDFe")
+	if err != nil {
+		return nil, fmt.Errorf("sefaz: evento assinado sem <eventoMDFe>: %w", err)
+	}
+	// O retorno como veio; montado à mão só quando não há os bytes (um retorno lido de outro lugar).
+	retorno := ret.Bruto
+	if len(retorno) == 0 {
+		copia := *ret
+		if copia.Versao == "" {
+			copia.Versao = mdfe.Versao
+		}
+		copia.XMLName = xml.Name{Space: mdfe.Espaco, Local: "retEventoMDFe"}
+		if retorno, err = xml.Marshal(copia); err != nil {
+			return nil, fmt.Errorf("sefaz: serializar o retorno do evento: %w", err)
+		}
+	}
+	var b bytes.Buffer
+	b.WriteString(`<procEventoMDFe xmlns="` + mdfe.Espaco + `" versao="` + mdfe.Versao + `">`)
+	b.Write(recorte)
+	b.Write(retorno)
+	b.WriteString(`</procEventoMDFe>`)
+	return b.Bytes(), nil
 }
 
 // InfRetEventoMDFe são os dados da resposta de um evento.
@@ -288,6 +339,7 @@ type InfRetEventoMDFe struct {
 	XMotivo  string         `xml:"xMotivo"`
 	ChMDFe   string         `xml:"chMDFe,omitempty"`
 	TpEvento string         `xml:"tpEvento,omitempty"`
+	XEvento  string         `xml:"xEvento,omitempty"`
 	NSeqEven int            `xml:"nSeqEvento,omitempty"`
 	DhRegEve tipos.DataHora `xml:"dhRegEvento,omitempty"`
 	NProt    string         `xml:"nProt,omitempty"`
@@ -422,13 +474,8 @@ func (c *ClienteMDFe) NaoEncerrados(ctx context.Context, cnpj string) (*RetConsM
 	if err := validacao.ValidarCNPJ(cnpj); err != nil {
 		return nil, fmt.Errorf("sefaz: %w", err)
 	}
-	limpo := apenasDigitosDoDocumento(cnpj)
-	if len(limpo) != 14 {
-		// O CNPJ alfanumérico da IN RFB 2.229/2024 é válido, mas o campo do
-		// leiaute 3.00 deste serviço só aceita dígitos.
-		return nil, fmt.Errorf(
-			"sefaz: o serviço de MDF-e não encerrados só aceita CNPJ numérico; %q tem letras", cnpj)
-	}
+	// O CNPJ pode ser alfanumérico: o TCnpj do consMDFeNaoEnc 3.00 aceita letras nas doze primeiras posições.
+	limpo := norm.ApenasAlfanumericos(cnpj)
 	corpo := fmt.Sprintf(
 		`<consMDFeNaoEnc xmlns="%s" versao="%s"><tpAmb>%s</tpAmb><xServ>CONSULTAR NÃO ENCERRADOS</xServ><CNPJ>%s</CNPJ></consMDFeNaoEnc>`,
 		mdfe.Espaco, mdfe.Versao, c.cfg.Ambiente, limpo)
@@ -463,6 +510,9 @@ func (c *ClienteMDFe) chamar(ctx context.Context, servico ServicoMDFe, mensagem 
 	}
 	if err := xml.Unmarshal(trecho, destino); err != nil {
 		return fmt.Errorf("sefaz: não foi possível interpretar <%s>: %w", nome, err)
+	}
+	if bruto, ok := destino.(interface{ guardarBruto([]byte) }); ok {
+		bruto.guardarBruto(trecho)
 	}
 	return nil
 }
@@ -520,15 +570,4 @@ func erroDeStatusMDFe(servico ServicoMDFe, cStat int, xMotivo string, aceitos ..
 		}
 	}
 	return &ErroSefaz{Servico: Servico(servico), CStat: cStat, XMotivo: xMotivo}
-}
-
-// apenasDigitosDoDocumento descarta a pontuação de um CNPJ ou CPF.
-func apenasDigitosDoDocumento(s string) string {
-	var b []byte
-	for i := 0; i < len(s); i++ {
-		if s[i] >= '0' && s[i] <= '9' {
-			b = append(b, s[i])
-		}
-	}
-	return string(b)
 }

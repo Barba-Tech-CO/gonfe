@@ -1,0 +1,422 @@
+# gonfe
+
+> Biblioteca Go (módulo `github.com/sisgt-sistemas/gonfe`, Go 1.26, Linux) para emitir documentos fiscais eletrônicos brasileiros: CT-e 4.00 (modelo 57), CT-e OS (67), CT-e Simplificado, MDF-e 3.00 (58), NF-e e NFC-e 4.00. Monta o XML pelo leiaute, valida, assina (XMLDSig da SEFAZ), transmite (SOAP 1.2 com TLS mútuo) e gera os documentos auxiliares em PDF (DACTE, DAMDFE, DANFE). Go puro, sem CGO.
+
+Este arquivo é o guia para LLMs e agentes que escrevem código com o gonfe. Os blocos de código são cópias de `exemplos/transporte/main.go`, que compila e cujo CT-e e MDF-e passam nos esquemas oficiais nos testes; um teste do repositório falha se este arquivo e o exemplo divergirem, ou se ele citar um identificador que não existe. A referência completa da API está no pkg.go.dev.
+
+## Regras
+
+- O fluxo é sempre: `Novo` → preencher a struct → `Preparar()` → `Validar()` → `AssinarCom(cert)` → cliente `sefaz` → `MontarCTeProc`/`MontarMDFeProc` → PDF. Guarde o XML assinado antes de transmitir e o `proc` depois.
+- `AssinarCom` chama `Preparar`, mas **não** chama `Validar`. Valide sempre antes: cada envio com erro conta para o consumo indevido da SEFAZ (cStat 678, bloqueio de uma hora).
+- `Preparar` é idempotente: normaliza textos e documentos pelas tags `norm` (tira máscara de CNPJ, CPF, CEP e NCM; põe em maiúsculas), ajusta a escala dos decimais, soma totais (`vPrest` do CT-e; `qCTe`, `qNFe` e `qMDFe` do MDF-e) e gera a chave de acesso (com `cCT`/`cMDF` aleatório quando vazio). Não calcule esses campos à mão.
+- Valor fiscal é `tipos.Decimal`, nunca `float64`: `tipos.D("850.00")`, `base.Percentual(aliquota, 2)`, `tipos.SomarTodos`. Data e hora: `tipos.AgoraEm(uf.RS.Fuso())` ou `tipos.DH("2026-03-04T09:00:00-03:00")`. Campo opcional de valor é ponteiro: `tipos.Ptr(tipos.D("52000.00"))`.
+- A biblioteca não calcula imposto (ICMS, IBS, CBS): quem emite informa base, alíquota e valor; `Validar` confere a coerência e os padrões do esquema.
+- `Validar` devolve `cte.Erros` (ou `mdfe.Erros`, `nfe.Erros`), uma lista de `Erro{Campo, Mensagem}`, com `Campo` no caminho do leiaute (`infCTeNorm.infDoc.infNFe[0].chave`). Use `errors.As`.
+- Uma rejeição da SEFAZ volta como `*sefaz.ErroSefaz` (`CStat`, `XMotivo`), junto com a resposta preenchida. Erro de outro tipo (rede, TLS, SOAP) não diz se o documento chegou: consulte pela chave (`ConsultarCTe`, `ConsultarMDFe`) antes de reenviar, e nunca reenvie com outra chave sem consultar.
+- CT-e 4.00: a recepção é síncrona, um documento por vez, e a resposta traz o protocolo; não há lote nem recibo. O `infCTeSupl` (QR Code) é obrigatório, fica fora da assinatura e precisa da chave: monte-o depois do `Preparar` com `ClienteCTe.QRCode` ou `sefaz.QRCodeCTe`.
+- No CT-e 4.00, o grupo `rodo` tem só o RNTRC (e ordens de coleta): veículo e motorista vão no MDF-e. O tomador é `ide.Toma3` (uma das partes) ou `ide.Toma4` (terceiro), nunca os dois.
+- Em homologação, chame `cte.AjustarParaHomologacao(c)`: o `xNome` das partes precisa do literal de homologação (rejeições 646 a 649). Em produção a função não faz nada.
+- MDF-e: autorizado pela SVRS para todas as UFs. O `Preparar` preenche o QR Code (`infMDFeSupl`, obrigatório, rejeição 480) com a chave atual; na contingência offline (tpEmis 2), preencha-o depois do `Preparar` com `sefaz.QRCodeMDFeAssinado`. Manifesto em aberto bloqueia o seguinte; consulte `NaoEncerrados` antes de emitir e encerre com `mdfe.NovoEncerramento` (responde cStat 132, os outros eventos 135; `Registrado()` cobre os dois). Guarde o evento com `sefaz.MontarProcEventoMDFe`.
+- Eventos (CT-e e MDF-e) vão um por vez, com `EnviarEvento`. A sequência (`Sequencia`) tem limite por tipo (`cte.TipoEvento.SequenciaMaxima`): cancelamento é um só; carta de correção até 20.
+- Contingência do CT-e: `sefaz.ContingenciaCTeDe(uf)` dá a SVC e o `tpEmis`. Use a SVC só depois de `StatusServico` responder `sefaz.StatusSVCAtiva` (113). O CT-e em SVC leva o `tpEmis` dela, número e chave novos, e **não** leva `dhCont` nem `xJust` (só a contingência offline, tpEmis 2, os leva).
+- Endereços dos serviços vêm de tabelas embutidas. Se a SEFAZ mudar um endereço antes de uma versão nova, sobreponha em `ConfigCTe.Endpoints` (ou `ConfigMDFe.Endpoints`).
+- O certificado é um `*certificado.Certificado` (A1, PKCS#12, DER ou BER). Ele é o assinante e o certificado do TLS. As raízes da ICP-Brasil já vêm embutidas (`icpbrasil`); não desligue a verificação TLS.
+- Não edite o XML assinado: qualquer byte dentro de `infCte`/`infMDFe` invalida a assinatura. Para mudar, altere a struct e assine de novo.
+
+## Mapa dos pacotes
+
+- `cte`: CT-e modelo 57 (modelo, `Preparar`, `Validar`, chave, `MontarCTeProc`, `LerCTeProc`) e os eventos do CT-e, que valem também para o CT-e OS e o Simplificado: `NovoCancelamento`, `NovaCartaCorrecao`, `NovoComprovanteEntrega`, `NovoInsucessoEntrega` e os cancelamentos deles, `NovoDesacordo`. Também os grupos de ICMS, da reforma tributária (`IBSCBS`) e os tipos comuns (`Emit`, `Endereco`, `Componente`).
+- `cteos`: CT-e OS, modelo 67 (pessoas, valores, bagagem). Raiz `<CTeOS>`, tomador único (`InfCte.Toma`), serviço em texto, veículo em `RodoOS`. Reusa os tipos do `cte`.
+- `ctesimp`: CT-e Simplificado (raiz `<CTeSimp>`): várias prestações (`Det`) de um tomador.
+- `mdfe`: MDF-e 3.00, modal rodoviário, e os eventos `NovoEncerramento`, `NovoCancelamento` e `NovaInclusaoCondutor`.
+- `sefaz`: clientes `NovoClienteCTe` (atende CT-e, CT-e OS e Simplificado pela raiz do documento), `NovoClienteMDFe` e `NovoCliente` (NF-e/NFC-e); `ContingenciaCTeDe`, `QRCodeCTe`, `QRCodeCTeAssinado`, `MontarProcEventoCTe`, `QRCodeMDFeAssinado`, `MontarProcEventoMDFe`, `ErroSefaz`.
+- `danfe`: PDFs. `GerarDACTE`, `GerarDACTEOS`, `GerarDACTESimp`, `GerarDAMDFE`, `GerarEventoCTe`, `Gerar` (DANFE), `GerarDACTEsEmA4` (dois DACTEs em meia folha por A4). `Opcoes`: `Papel` (`PapelA4`, `PapelA5`), `Homologacao`, `Cancelada`, `SemCanhoto`, `CanhotoNaMeiaFolha`.
+- `certificado`: `CarregarArquivo`, `Carregar`, `CarregarDe`; `CNPJ()`, `DiasParaVencer()`, `TLS()`.
+- `tipos` (`Decimal`, `DataHora`, `Data`), `uf` (`uf.RS.Codigo()`, `uf.RS.Fuso()`, `uf.PorSigla`), `chave` (chave de acesso), `validacao` (CPF, CNPJ alfanumérico, IE).
+- `xsd`: valida contra os esquemas oficiais (`ValidarCTe`, `ValidarMDFe`, `ValidarEventoCTe`) pelo `xmllint`, que precisa estar instalado; sem ele, `xsd.ErrSemXmllint`. Útil em teste e antes do envio.
+- `nfe`, `nfce`, `evento`, `dfe`: NF-e e NFC-e, seus eventos e a distribuição de DF-e. Veja `docs/nfe.md`.
+- `xmldsig`: assinatura e verificação; aceita qualquer `xmldsig.Assinante` (A3, HSM).
+
+## Certificado
+
+<!-- trecho: certificado -->
+
+```go
+func carregarCertificado(caminho, senha string) (*certificado.Certificado, error) {
+	cert, err := certificado.CarregarArquivo(caminho, senha) // A1 em DER ou em BER
+	if err != nil {
+		return nil, err // certificado.ErrSenhaIncorreta quando a senha não confere
+	}
+	if cert.DiasParaVencer() < 30 {
+		log.Printf("o certificado de %s vence em %d dias", cert.CNPJ(), cert.DiasParaVencer())
+	}
+	return cert, nil // serve como assinante (xmldsig.Assinante) e como certificado do TLS
+}
+```
+
+## CT-e rodoviário: montar
+
+<!-- trecho: cte-montar -->
+
+```go
+func montarCTe(cnpjEmitente, chaveNFe string) *cte.CTe {
+	c := cte.Novo(cte.ModalRodoviario) // modelo 57, normal, emissão normal
+
+	ide := &c.InfCte.Ide
+	ide.CFOP = "5353"
+	ide.NatOp = "PRESTACAO DE SERVICO DE TRANSPORTE"
+	ide.Serie, ide.NCT = 1, 987 // a numeração é sua: número autorizado não volta
+	ide.DhEmi = tipos.AgoraEm(uf.RS.Fuso())
+	ide.TpAmb = cte.Homologacao
+	ide.CMunEnv, ide.XMunEnv, ide.UFEnv = 4314902, "PORTO ALEGRE", "RS"
+	ide.CMunIni, ide.XMunIni, ide.UFIni = 4314902, "PORTO ALEGRE", "RS"
+	ide.CMunFim, ide.XMunFim, ide.UFFim = 4305108, "CAXIAS DO SUL", "RS"
+	ide.IndIEToma = cte.ContribuinteICMS
+	ide.Toma3 = &cte.Toma3{Toma: cte.TomadorRemetente} // terceiro: ide.Toma4, nunca os dois
+
+	c.InfCte.Emit = cte.Emit{
+		CNPJ: cnpjEmitente, IE: "0961234567", XNome: "TRANSPORTES EXEMPLO LTDA", CRT: "3",
+		EnderEmit: cte.EnderecoEmitente{
+			XLgr: "AVENIDA DAS INDUSTRIAS", Nro: "2000", XBairro: "DISTRITO INDUSTRIAL",
+			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91150-000", UF: "RS", // a máscara sai no Preparar
+		},
+	}
+	c.InfCte.Rem = &cte.Rem{
+		CNPJ: "11222333000181", IE: "1234567890", XNome: "INDUSTRIA REMETENTE SA",
+		EnderReme: &cte.Endereco{
+			XLgr: "RUA DA FABRICA", Nro: "100", XBairro: "INDUSTRIAL",
+			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91000000", UF: "RS", CPais: 1058, XPais: "BRASIL",
+		},
+	}
+	c.InfCte.Dest = &cte.Dest{
+		CNPJ: "99999999000191", IE: "0987654321", XNome: "COMERCIO DESTINATARIO LTDA",
+		EnderDest: &cte.Endereco{
+			XLgr: "RUA DO COMERCIO", Nro: "500", XBairro: "CENTRO",
+			CMun: 4305108, XMun: "CAXIAS DO SUL", CEP: "95010000", UF: "RS", CPais: 1058, XPais: "BRASIL",
+		},
+	}
+
+	// Valores sempre em tipos.Decimal, nunca float64. O vTPrest e o vRec saem da soma dos componentes.
+	c.InfCte.VPrest.Comp = []cte.Componente{
+		{XNome: "FRETE PESO", VComp: tipos.D("850.00")},
+		{XNome: "PEDAGIO", VComp: tipos.D("150.00")},
+	}
+	base := tipos.D("1000.00")
+	c.InfCte.Imp.ICMS.ICMS00 = &cte.ICMS00{ // a biblioteca não calcula imposto: confere a coerência
+		CST: "00", VBC: base, PICMS: tipos.D("12.00"), VICMS: base.Percentual(tipos.D("12.00"), 2),
+	}
+
+	c.InfCte.InfCTeNorm.InfCarga = cte.InfCarga{
+		VCarga: tipos.Ptr(tipos.D("52000.00")), ProPred: "BEBIDAS",
+		InfQ: []cte.InfQ{{CUnid: cte.UnidadeKG, TpMed: "PESO BRUTO", QCarga: tipos.D("12500.0000")}},
+	}
+	c.InfCte.InfCTeNorm.InfDoc = &cte.InfDoc{InfNFe: []cte.InfNFe{{Chave: chaveNFe}}}
+	c.InfCte.InfCTeNorm.InfModal.Rodo = &cte.Rodo{RNTRC: "12345678"} // no 4.00, veículo e motorista vão no MDF-e
+	return c
+}
+```
+
+## CT-e: validar, assinar, autorizar e gerar o DACTE
+
+<!-- trecho: cte-emitir -->
+
+```go
+func emitirCTe(ctx context.Context, cert *certificado.Certificado, c *cte.CTe) error {
+	cte.AjustarParaHomologacao(c)        // o xNome exigido em homologação (rejeições 646 a 649); em produção não faz nada
+	if err := c.Preparar(); err != nil { // normaliza, soma o vPrest e gera a chave
+		return err
+	}
+	// AssinarCom não valida: valide antes, para não gastar uma ida à SEFAZ (e não cair no consumo indevido, 678).
+	if err := c.Validar(); err != nil {
+		var erros cte.Erros
+		if errors.As(err, &erros) {
+			for _, e := range erros {
+				log.Printf("%s: %s", e.Campo, e.Mensagem) // Campo é o caminho no leiaute: "infCTeNorm.infCarga.vCarga"
+			}
+		}
+		return err
+	}
+
+	cliente, err := sefaz.NovoClienteCTe(sefaz.ConfigCTe{UF: uf.RS, Ambiente: cte.Homologacao, Certificado: cert})
+	if err != nil {
+		return err
+	}
+	qr, err := cliente.QRCode(c.Chave()) // o infCTeSupl é obrigatório no 4.00 e fica fora da assinatura
+	if err != nil {
+		return err
+	}
+	c.InfCTeSupl = &cte.InfCTeSupl{QrCodCTe: qr}
+
+	assinado, err := c.AssinarCom(cert) // Preparar (idempotente) + XML + assinatura do infCte
+	if err != nil {
+		return err
+	}
+	// Guarde o assinado antes de enviar: sem resposta, consulte a chave (cliente.ConsultarCTe), não reenvie outro.
+	ret, err := cliente.Autorizar(ctx, assinado) // síncrono: a resposta já traz o protocolo
+	var rejeicao *sefaz.ErroSefaz
+	if errors.As(err, &rejeicao) {
+		return fmt.Errorf("rejeitado com %d: %s", rejeicao.CStat, rejeicao.XMotivo) // ret também vem preenchido
+	}
+	if err != nil {
+		return err // rede, TLS ou SOAP: o CT-e pode ter chegado; consulte antes de reenviar
+	}
+	proc, err := cte.MontarCTeProc(assinado, ret.ProtCTe) // o XML de distribuição: guarde-o
+	if err != nil {
+		return err
+	}
+	pdf, err := danfe.GerarDACTE(proc, danfe.Opcoes{Homologacao: true})
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.WriteFile(c.Chave()+"-procCTe.xml", proc, 0o600), os.WriteFile(c.Chave()+".pdf", pdf, 0o600))
+}
+```
+
+## CT-e: evento (cancelamento) e comprovante em PDF
+
+A carta de correção (`cte.NovaCartaCorrecao`, com `[]cte.Correcao{GrupoAlterado, CampoAlterado, ValorAlterado}`), o comprovante de entrega (`cte.NovoComprovanteEntrega`, com `cte.HashEntrega` da imagem) e o insucesso (`cte.NovoInsucessoEntrega`) seguem o mesmo caminho.
+
+<!-- trecho: cte-evento -->
+
+```go
+func cancelarCTe(ctx context.Context, cert *certificado.Certificado, procCTe []byte, justificativa string) error {
+	c, prot, err := cte.LerCTeProc(procCTe)
+	if err != nil {
+		return err
+	}
+	ev, err := cte.NovoCancelamento(cte.DadosCancelamento{
+		Chave: c.Chave(), CNPJ: c.InfCte.Emit.CNPJ, Ambiente: prot.InfProt.TpAmb,
+		Protocolo: prot.InfProt.NProt, Justificativa: justificativa, // 15 a 255 caracteres; até 168 h depois
+	}) // sem UF, o evento vai ao autorizador da UF da chave
+	if err != nil {
+		return err
+	}
+	assinado, err := ev.AssinarCom(cert)
+	if err != nil {
+		return err
+	}
+	cliente, err := sefaz.NovoClienteCTe(sefaz.ConfigCTe{UF: uf.RS, Ambiente: prot.InfProt.TpAmb, Certificado: cert})
+	if err != nil {
+		return err
+	}
+	ret, err := cliente.EnviarEvento(ctx, assinado) // um evento por vez; *sefaz.ErroSefaz se não registrado
+	if err != nil {
+		return err
+	}
+	proc, err := sefaz.MontarProcEventoCTe(assinado, ret) // procEventoCTe, com o retorno assinado pela SEFAZ
+	if err != nil {
+		return err
+	}
+	comprovante, err := danfe.GerarEventoCTe(proc, danfe.Opcoes{})
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.WriteFile(c.Chave()+"-canc.xml", proc, 0o600), os.WriteFile(c.Chave()+"-canc.pdf", comprovante, 0o600))
+}
+```
+
+## CT-e: contingência na SVC
+
+<!-- trecho: cte-contingencia -->
+
+```go
+// clienteSVC devolve o cliente da Sefaz Virtual de Contingência da UF e o tpEmis que o CT-e precisa levar.
+func clienteSVC(ctx context.Context, cert *certificado.Certificado, ambiente cte.Ambiente) (*sefaz.ClienteCTe, cte.TipoEmissao, error) {
+	svc, tpEmis, err := sefaz.ContingenciaCTeDe(uf.RS) // RS: SVC-SP (tpEmis 8); SP: SVC-RS (7)
+	if err != nil {
+		return nil, "", err
+	}
+	cliente, err := sefaz.NovoClienteCTe(sefaz.ConfigCTe{UF: uf.RS, Ambiente: ambiente, Certificado: cert, Autorizador: svc})
+	if err != nil {
+		return nil, "", err
+	}
+	status, err := cliente.StatusServico(ctx) // leva o cUF: a SVC diz se está ativa para a UF
+	if err != nil {
+		return nil, "", err
+	}
+	if status.CStat != sefaz.StatusSVCAtiva { // 114: a SEFAZ de origem não ativou a SVC
+		return nil, "", fmt.Errorf("SVC inativa para a UF: %d %s", status.CStat, status.XMotivo)
+	}
+	// No CT-e: ide.TpEmis = tpEmis, número novo (a chave muda), sem dhCont nem xJust (só na offline, tpEmis 2).
+	return cliente, tpEmis, nil
+}
+```
+
+## MDF-e: montar, autorizar e encerrar
+
+<!-- trecho: mdfe -->
+
+```go
+func montarMDFe(cnpjEmitente, chaveCTe string) *mdfe.MDFe {
+	m := mdfe.Novo(mdfe.ModalRodoviario)
+
+	ide := &m.InfMDFe.Ide
+	ide.TpAmb = mdfe.Homologacao
+	ide.TpEmit = mdfe.EmitentePrestadorServico // transportadora com CT-e
+	ide.Serie, ide.NMDF = 1, 55
+	ide.DhEmi = tipos.AgoraEm(uf.RS.Fuso())
+	ide.UFIni, ide.UFFim = "RS", "RS"
+	ide.InfMunCarrega = []mdfe.InfMunCarrega{{CMunCarrega: 4314902, XMunCarrega: "PORTO ALEGRE"}}
+
+	m.InfMDFe.Emit = mdfe.Emit{
+		CNPJ: cnpjEmitente, IE: "0961234567", XNome: "TRANSPORTES EXEMPLO LTDA",
+		EnderEmit: mdfe.Endereco{
+			XLgr: "AVENIDA DAS INDUSTRIAS", Nro: "2000", XBairro: "DISTRITO INDUSTRIAL",
+			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91150000", UF: "RS",
+		},
+	}
+	m.InfMDFe.InfModal.Rodo = &mdfe.Rodo{
+		InfANTT: &mdfe.InfANTT{RNTRC: "12345678"},
+		VeicTracao: mdfe.VeicTracao{
+			Placa: "ABC1D23", Tara: 8500, CapKG: 22000, UF: "RS",
+			TpRod: mdfe.RodadoCavaloMec, TpCar: mdfe.CarroceriaFechadaBau,
+			Condutor: []mdfe.Condutor{{XNome: "JOAO DA SILVA", CPF: "52998224725"}},
+		},
+	}
+	m.InfMDFe.InfDoc.InfMunDescarga = []mdfe.InfMunDescarga{{
+		CMunDescarga: 4305108, XMunDescarga: "CAXIAS DO SUL",
+		InfCTe: []mdfe.InfCTe{{ChCTe: chaveCTe}},
+	}}
+	m.InfMDFe.ProdPred = &mdfe.ProdPred{TpCarga: "05", XProd: "BEBIDAS", NCM: "2202.10.00"} // NCM perde os pontos
+	// qCTe, qNFe e qMDFe saem do Preparar; o valor e o peso, não: vêm da pesagem e das notas.
+	m.InfMDFe.Tot = mdfe.Tot{VCarga: tipos.D("52000.00"), CUnid: mdfe.UnidadeKG, QCarga: tipos.D("12500.0000")}
+	return m
+}
+
+func emitirMDFe(ctx context.Context, cert *certificado.Certificado, m *mdfe.MDFe) error {
+	// O Preparar também preenche o QR Code (infMDFeSupl), com o endereço único da SVRS; na contingência offline
+	// (tpEmis 2), preencha depois dele com sefaz.QRCodeMDFeAssinado.
+	if err := m.Preparar(); err != nil {
+		return err
+	}
+	if err := m.Validar(); err != nil { // mdfe.Erros, como no CT-e
+		return err
+	}
+	// O MDF-e é centralizado na SVRS para todas as UFs.
+	cliente, err := sefaz.NovoClienteMDFe(sefaz.ConfigMDFe{UF: uf.RS, Ambiente: mdfe.Homologacao, Certificado: cert})
+	if err != nil {
+		return err
+	}
+	// Manifesto em aberto bloqueia o seguinte, e a rejeição não diz qual: consulte antes de emitir.
+	pendentes, err := cliente.NaoEncerrados(ctx, m.InfMDFe.Emit.CNPJ)
+	if err != nil {
+		return err
+	}
+	for _, chave := range pendentes.Chaves() {
+		log.Printf("encerrar antes de emitir: %s", chave)
+	}
+	assinado, err := m.AssinarCom(cert) // também não valida
+	if err != nil {
+		return err
+	}
+	ret, err := cliente.Autorizar(ctx, assinado) // síncrono; rejeição como *sefaz.ErroSefaz
+	if err != nil {
+		return err
+	}
+	proc, err := mdfe.MontarMDFeProc(assinado, ret.ProtMDFe)
+	if err != nil {
+		return err
+	}
+	pdf, err := danfe.GerarDAMDFE(proc, danfe.Opcoes{Homologacao: true})
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.WriteFile(m.Chave()+"-procMDFe.xml", proc, 0o600), os.WriteFile(m.Chave()+".pdf", pdf, 0o600))
+}
+
+func encerrarMDFe(ctx context.Context, cert *certificado.Certificado, procMDFe []byte, municipio int) error {
+	m, prot, err := mdfe.LerMDFeProc(procMDFe)
+	if err != nil {
+		return err
+	}
+	ev, err := mdfe.NovoEncerramento(mdfe.DadosEncerramento{
+		Chave: m.Chave(), CNPJ: m.InfMDFe.Emit.CNPJ, Ambiente: prot.InfProt.TpAmb,
+		Protocolo: prot.InfProt.NProt, UF: uf.RS,
+		CodigoMunicipio: municipio, // onde a viagem terminou de fato
+	})
+	if err != nil {
+		return err
+	}
+	assinado, err := ev.AssinarCom(cert)
+	if err != nil {
+		return err
+	}
+	cliente, err := sefaz.NovoClienteMDFe(sefaz.ConfigMDFe{UF: uf.RS, Ambiente: prot.InfProt.TpAmb, Certificado: cert})
+	if err != nil {
+		return err
+	}
+	ret, err := cliente.EnviarEvento(ctx, assinado) // o encerramento responde 132, os demais 135
+	if err != nil {
+		return err
+	}
+	if !ret.Registrado() {
+		return fmt.Errorf("encerramento não registrado: %d %s", ret.InfEvento.CStat, ret.InfEvento.XMotivo)
+	}
+	proc, err := sefaz.MontarProcEventoMDFe(assinado, ret) // procEventoMDFe: guarde-o
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(m.Chave()+"-enc.xml", proc, 0o600)
+}
+```
+
+## DACTE em meia folha
+
+<!-- trecho: dacte-meia-folha -->
+
+```go
+func dactesMeiaFolha(arquivos []string) error {
+	var procs [][]byte
+	for _, a := range arquivos {
+		procs = append(procs, ler(a))
+	}
+	// Um DACTE por meia folha (A5 paisagem), sem canhoto por padrão (CanhotoNaMeiaFolha liga)...
+	a5, err := danfe.GerarDACTE(procs[0], danfe.Opcoes{Papel: danfe.PapelA5})
+	if err != nil {
+		return err // danfe.ErrNaoCabe quando os documentos não cabem na meia folha
+	}
+	// ...ou dois por A4 retrato, com a linha de corte.
+	a4, err := danfe.GerarDACTEsEmA4(procs, danfe.Opcoes{})
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.WriteFile("dacte-a5.pdf", a5, 0o600), os.WriteFile("dactes-a4.pdf", a4, 0o600))
+}
+```
+
+## O que já foi testado contra a SEFAZ
+
+"Homologação real" é o ambiente de homologação da SEFAZ, com certificado A1 real, pelo TMS que usa o gonfe (novembro de 2026). "Local" é teste automatizado: montagem, validação, esquema oficial e respostas da SEFAZ no leiaute dela, sem transmitir.
+
+| Fluxo | Situação |
+| --- | --- |
+| CT-e rodoviário normal: autorização (cStat 100), A1 em BER, QR Code, literal de homologação | Homologação real |
+| CT-e: cancelamento, carta de correção e comprovante de entrega (cStat 135) | Homologação real |
+| CT-e: rejeições 204, 217, 220, 631 e 678 tratadas pelo chamador | Local |
+| TLS com as raízes da ICP-Brasil e o certificado do cliente | Homologação real |
+| DACTE, DACTE em meia folha, dois por A4, comprovante de evento | Local (PDF comparado com o manual do DACTE) |
+| CT-e: insucesso de entrega, desacordo, subcontratação, redespacho, complementar, substituto | Local |
+| CT-e em SVC (consulta de status 113/114, tpEmis 7/8) | Local |
+| CT-e OS e CT-e Simplificado | Local |
+| MDF-e: autorização, QR Code, não encerrados, encerramento, procEventoMDFe, DAMDFE | Local |
+| NF-e e NFC-e | Herdado do projeto original; sem registro de teste no fork |
+
+## Lacunas conhecidas
+
+- CT-e: contingência offline (tpEmis 2) existe no modelo e no QR Code (`QRCodeCTeAssinado`), mas só entra em vigor em 14/12/2026 (NT 2026.004).
+- Campos do esquema ainda não modelados nos modais rodoviários: lista no teste `internal/archtest/schema_model_test.go` ("a modelar").
+- DC-e (modelo 99): ainda não implementada.
+
+## Docs
+
+- [Referência da API (pkg.go.dev)](https://pkg.go.dev/github.com/sisgt-sistemas/gonfe): todos os tipos e funções, com a documentação de cada campo.
+- [CT-e e MDF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/transporte.md): CT-e OS, CT-e Simplificado, reforma tributária, eventos do MDF-e.
+- [Documentos auxiliares](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/danfe.md): opções de cada PDF.
+- [Comunicação com a SEFAZ](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/sefaz.md): clientes, endereços, timeouts.
+- [Validação](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/validacao.md) e [valores decimais](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/decimais.md).
+- [CHANGELOG](https://github.com/sisgt-sistemas/gonfe/blob/main/CHANGELOG.md): o que mudou em cada versão, com a NT de origem.
+
+## Optional
+
+- [NF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/nfe.md), [NFC-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/nfce.md), [eventos da NF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/eventos.md) e [distribuição de DF-e](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/distribuicao.md).
+- [Certificado](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/certificado.md) e [assinatura](https://github.com/sisgt-sistemas/gonfe/blob/main/docs/assinatura.md).

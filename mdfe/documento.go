@@ -5,15 +5,17 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // Códigos de status devolvidos pela SEFAZ.
@@ -48,15 +50,17 @@ func Novo(modal Modal) *MDFe {
 	}
 }
 
-// Chave devolve a chave de acesso de 44 dígitos, extraída do atributo Id.
+// Chave devolve a chave de acesso de 44 posições, extraída do atributo Id.
 func (m *MDFe) Chave() string { return strings.TrimPrefix(m.InfMDFe.Id, "MDFe") }
 
 // Modal devolve o meio de transporte da viagem.
 func (m *MDFe) Modal() Modal { return m.InfMDFe.Ide.Modal }
 
 // Preparar deixa o manifesto pronto para serialização: normaliza os campos de
-// texto, reescala os decimais, conta os documentos relacionados e monta a chave
-// de acesso.
+// texto, reescala os decimais, conta os documentos relacionados, monta a chave
+// de acesso e, na emissão normal, o QR Code do DAMDFE (infMDFeSupl), sempre com
+// a chave atual. Na contingência offline o QR Code leva o sign, e fica por conta
+// de quem emite (sefaz.QRCodeMDFeAssinado).
 //
 // Preparar é idempotente.
 func (m *MDFe) Preparar(opcoes ...OpcoesPreparo) error {
@@ -76,7 +80,10 @@ func (m *MDFe) Preparar(opcoes ...OpcoesPreparo) error {
 	}
 	norm.Normalizar(m)
 
-	return m.gerarChave()
+	if err := m.gerarChave(); err != nil {
+		return err
+	}
+	return m.preencherQRCode()
 }
 
 // OpcoesPreparo ajusta o comportamento de [MDFe.Preparar].
@@ -219,8 +226,11 @@ func LerMDFeProc(dados []byte) (*MDFe, *ProtMDFe, error) {
 		return nil, nil, err
 	}
 	recorte, err := recortar(dados, "protMDFe")
+	if errors.Is(err, errAusente) {
+		return m, nil, nil // Sem protocolo: o documento ainda não foi autorizado.
+	}
 	if err != nil {
-		return m, nil, nil
+		return m, nil, err
 	}
 	var prot ProtMDFe
 	if err := xml.Unmarshal(recorte, &prot); err != nil {
@@ -304,6 +314,9 @@ func XMLDeclarado(documento []byte) []byte {
 	return append(saida, documento...)
 }
 
+// errAusente é o elemento que o documento não traz; elemento aberto e não fechado é outro erro.
+var errAusente = errors.New("elemento ausente")
+
 func recortar(dados []byte, nome string) ([]byte, error) {
 	s := string(dados)
 	abertura := -1
@@ -313,7 +326,7 @@ func recortar(dados []byte, nome string) ([]byte, error) {
 		}
 	}
 	if abertura < 0 {
-		return nil, fmt.Errorf("mdfe: o documento não contém um elemento <%s>", nome)
+		return nil, fmt.Errorf("mdfe: o documento não contém um elemento <%s>: %w", nome, errAusente)
 	}
 	fechamento := "</" + nome + ">"
 	fim := strings.LastIndex(s, fechamento)
@@ -421,6 +434,8 @@ func (m *MDFe) Validar() error {
 	e = append(e, m.validarModal()...)
 	e = append(e, m.validarDocumentos()...)
 	e = append(e, m.validarTotais()...)
+	e = append(e, m.validarProdPred()...)
+	e = append(e, m.validarQRCode()...)
 
 	if len(e) == 0 {
 		return nil
@@ -531,6 +546,32 @@ func (m *MDFe) validarDocumentos() Erros {
 		e = append(e, erro("infDoc", "o manifesto precisa relacionar ao menos um documento"))
 	}
 	return e
+}
+
+// validarProdPred confere o GTIN e o NCM do produto predominante pelos padrões do esquema 3.00.
+func (m *MDFe) validarProdPred() Erros {
+	p := m.InfMDFe.ProdPred
+	if p == nil {
+		return nil
+	}
+	var e Erros
+	if p.CEAN != "" && p.CEAN != "SEM GTIN" && !digitos(p.CEAN, 8, 12, 13, 14) {
+		e = append(e, erro("prodPred.cEAN", `GTIN %q; informe 8, 12, 13 ou 14 dígitos, ou "SEM GTIN"`, p.CEAN))
+	}
+	if p.NCM != "" && !digitos(p.NCM, 2, 8) {
+		e = append(e, erro("prodPred.NCM", "NCM %q; informe 8 dígitos, ou os 2 do capítulo", p.NCM))
+	}
+	return e
+}
+
+// digitos diz se s tem só dígitos e um dos tamanhos dados.
+func digitos(s string, tamanhos ...int) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return slices.Contains(tamanhos, len(s))
 }
 
 func (m *MDFe) validarTotais() Erros {

@@ -4,15 +4,16 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"errors"
 	"io"
 	"strings"
 	"testing"
 
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/internal/certtest"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/internal/certtest"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 const (
@@ -44,10 +45,10 @@ func conhecimentoExemplo() *cte.CTe {
 		IE:    "0961234567",
 		XNome: "TRANSPORTES EXEMPLO LTDA",
 		XFant: "EXEMPLO CARGAS",
-		EnderEmit: cte.Endereco{
+		CRT:   "3",
+		EnderEmit: cte.EnderecoEmitente{
 			XLgr: "AVENIDA DAS INDUSTRIAS", Nro: "2000", XBairro: "DISTRITO INDUSTRIAL",
 			CMun: 4314902, XMun: "PORTO ALEGRE", CEP: "91150000", UF: "RS",
-			CPais: 1058, XPais: "BRASIL",
 		},
 	}
 	c.InfCte.Rem = &cte.Rem{
@@ -190,7 +191,7 @@ func TestXMLTemNamespaceDoCTe(t *testing.T) {
 		"<modal>01</modal>",
 		"<toma3><toma>0</toma></toma3>",
 		"<vTPrest>1000.00</vTPrest>",
-		"<pICMS>12.0000</pICMS>",
+		"<pICMS>12.00</pICMS>",
 		"<vICMS>120.00</vICMS>",
 		`<infModal versaoModal="4.00">`,
 		"<RNTRC>12345678</RNTRC>",
@@ -267,7 +268,8 @@ func camposComErro(t *testing.T, err error) map[string]string {
 	if err == nil {
 		return nil
 	}
-	erros, ok := err.(cte.Erros)
+	var erros cte.Erros
+	ok := errors.As(err, &erros)
 	if !ok {
 		t.Fatalf("erro do tipo %T, queria cte.Erros: %v", err, err)
 	}
@@ -292,6 +294,18 @@ func TestValidarApontaCampo(t *testing.T) {
 		{"CNPJ do emitente inválido", func(c *cte.CTe) { c.InfCte.Emit.CNPJ = "12345678000100" }, "emit.CNPJ"},
 		{"emitente sem IE", func(c *cte.CTe) { c.InfCte.Emit.IE = "" }, "emit.IE"},
 		{"sem tomador", func(c *cte.CTe) { c.InfCte.Ide.Toma3 = nil }, "ide.toma"},
+		// O leiaute 4.00 não tem o CT-e de anulação nem os campos de substituição do 3.00.
+		{"CT-e de anulação", func(c *cte.CTe) { c.InfCte.Ide.TpCTe = cte.TipoCTe("2") }, "ide.tpCTe"},
+		{"finalidade do Simplificado", func(c *cte.CTe) { c.InfCte.Ide.TpCTe = cte.TipoCTe("5") }, "ide.tpCTe"},
+		{"grupo do CT-e de anulação", func(c *cte.CTe) {
+			c.InfCte.InfCteAnu = &cte.InfCteAnu{Chave: "43260312345678000195570010000009871122334411"} //nolint:staticcheck // O teste prova a recusa.
+		}, "infCteAnu"},
+		{"refCteAnu do 3.00", func(c *cte.CTe) {
+			c.InfCte.InfCTeNorm.InfCteSub = &cte.InfCteSub{ChCte: "43260312345678000195570010000009871122334411", RefCteAnu: "43260312345678000195570010000009871122334411"} //nolint:staticcheck // O teste prova a recusa.
+		}, "infCTeNorm.infCteSub.refCteAnu"},
+		{"tomaICMS do 3.00", func(c *cte.CTe) {
+			c.InfCte.InfCTeNorm.InfCteSub = &cte.InfCteSub{ChCte: "43260312345678000195570010000009871122334411", TomaICMS: &cte.TomaICMS{RefCte: "43260312345678000195570010000009871122334411"}} //nolint:staticcheck // O teste prova a recusa.
+		}, "infCTeNorm.infCteSub.tomaICMS"},
 		{"produto predominante ausente", func(c *cte.CTe) {
 			c.InfCte.InfCTeNorm.InfCarga.ProPred = ""
 		}, "infCTeNorm.infCarga.proPred"},
@@ -515,7 +529,7 @@ func TestMontarEnvioSincrono(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a mensagem não é gzip: %v", err)
 	}
-	defer leitor.Close()
+	defer func() { _ = leitor.Close() }()
 	original, err := io.ReadAll(leitor)
 	if err != nil {
 		t.Fatalf("falha ao descomprimir: %v", err)
@@ -608,5 +622,65 @@ func TestSemEmitenteNaoGeraChave(t *testing.T) {
 	c.InfCte.Ide.DhEmi = tipos.DataHora{}
 	if err := c.Preparar(); err == nil {
 		t.Error("sem data de emissão a chave não pode ser montada")
+	}
+}
+
+// O regime tributário do emitente é obrigatório no leiaute 4.00 (TCRT: 1 a 4).
+func TestValidarExigeORegimeDoEmitente(t *testing.T) {
+	for _, crt := range []string{"", "9"} {
+		c := conhecimentoExemplo()
+		c.InfCte.Emit.CRT = crt
+		if _, ok := camposComErro(t, c.Validar())["emit.CRT"]; !ok {
+			t.Errorf("CRT %q passou", crt)
+		}
+	}
+}
+
+// Sem protocolo, o CT-e volta sem ele e sem erro; com o protocolo aberto e não fechado (arquivo cortado), é erro, e
+// não um CT-e "ainda não autorizado".
+func TestLerCTeProcDistingueAusenteDeCortado(t *testing.T) {
+	cert := certtest.MustGerar(certtest.Opcoes{CNPJ: cnpjTransportadora})
+	assinado, err := conhecimentoExemplo().AssinarCom(cert)
+	if err != nil {
+		t.Fatalf("AssinarCom: %v", err)
+	}
+	semProtocolo := []byte(`<cteProc xmlns="http://www.portalfiscal.inf.br/cte" versao="4.00">` + string(assinado) + `</cteProc>`)
+	c, prot, err := cte.LerCTeProc(semProtocolo)
+	if err != nil || c == nil || prot != nil {
+		t.Fatalf("sem protocolo: %v %v %v", c, prot, err)
+	}
+	cortado := []byte(`<cteProc xmlns="http://www.portalfiscal.inf.br/cte" versao="4.00">` + string(assinado) +
+		`<protCTe versao="4.00"><infProt><tpAmb>2</tpAmb>`)
+	if _, prot, err := cte.LerCTeProc(cortado); err == nil || prot != nil {
+		t.Fatalf("um protocolo cortado passou como ausente: %v %v", prot, err)
+	}
+}
+
+// O nome do componente do valor da prestação cabe em 15 caracteres (TComp.xNome).
+func TestValidarNomeDoComponente(t *testing.T) {
+	c := conhecimentoExemplo()
+	c.InfCte.VPrest.Comp[0].XNome = strings.Repeat("A", 16)
+	if _, ok := camposComErro(t, c.Validar())["vPrest.Comp[0].xNome"]; !ok {
+		t.Fatal("um nome de componente de 16 caracteres passou")
+	}
+}
+
+// Os campos do leiaute 3.00, guardados por compatibilidade, não saem no XML: o esquema 4.00 recusaria o documento.
+func TestCamposDo300NaoSaemNoXML(t *testing.T) {
+	c := conhecimentoExemplo()
+	c.InfCte.InfCTeNorm.InfCteSub = &cte.InfCteSub{
+		ChCte:     "43260312345678000195570010000009871122334411",
+		RefCteAnu: "43260312345678000195570010000009871122334411",                        //nolint:staticcheck // O teste prova que não sai.
+		TomaICMS:  &cte.TomaICMS{RefCte: "43260312345678000195570010000009871122334411"}, //nolint:staticcheck // O teste prova que não sai.
+	}
+	c.InfCte.InfCteAnu = &cte.InfCteAnu{Chave: "43260312345678000195570010000009871122334411"} //nolint:staticcheck // O teste prova que não sai.
+	documento, err := c.XML()
+	if err != nil {
+		t.Fatalf("XML: %v", err)
+	}
+	for _, tag := range []string{"refCteAnu", "tomaICMS", "infCteAnu"} {
+		if strings.Contains(string(documento), "<"+tag) {
+			t.Errorf("o XML traz <%s>, que o leiaute 4.00 não tem", tag)
+		}
 	}
 }

@@ -22,9 +22,10 @@ Last updated: 18 August 2026, against v0.5.0.
 Plus DF-e distribution (NF-e only), voiding of number ranges, and taxpayer
 registration lookup.
 
-The suite passes on Linux, macOS and Windows, on Go 1.23, 1.24 and stable. CI
-runs `gofmt`, `go vet`, `staticcheck`, `govulncheck`, the race detector and
-coverage.
+CI runs on every push to `develop`, on Linux only and entirely in the
+`docker/dev` container: `make ci` (`gofmt`, `go vet`, golangci-lint with
+`staticcheck`, tests), a tidy `go.mod`, the race detector, coverage and
+`govulncheck`.
 
 ## Conventions the code follows
 
@@ -45,9 +46,10 @@ Anyone touching this needs to know these six things before writing a line.
    — that is what makes the digest computed here match the one SEFAZ recomputes.
    Never re-serialise an already-signed document.
 
-4. **No CGO, and a single external dependency** (`go-pkcs12`). The PDF writer,
-   the C14N canonicalisation, the SOAP client and the Code 128 encoder are all
-   ours because of this.
+4. **No CGO, and two small pure-Go dependencies** (`go-pkcs12`, and `rsc.io/qr`
+   for the mandatory QR Code on the DACTE and the DAMDFE). The PDF writer, the
+   C14N canonicalisation, the SOAP client and the Code 128 encoder are all ours
+   because of this.
 
 5. **Normalisation by tag.** `norm:"num"` keeps digits only, `norm:"upper"`
    forces upper case, `norm:"-"` leaves the value alone. Fields SEFAZ compares

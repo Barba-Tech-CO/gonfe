@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
 )
 
 // Erro é uma inconsistência encontrada por [CTeOS.Validar].
@@ -56,6 +56,7 @@ func (c *CTeOS) Validar() error {
 	e = append(e, c.validarPrestacao()...)
 	e = append(e, c.validarImposto()...)
 	e = append(e, c.validarNorm()...)
+	e = append(e, c.validarForaDoLeiaute()...)
 	if len(e) == 0 {
 		return nil
 	}
@@ -76,6 +77,7 @@ func (c *CTeOS) validarIde() Erros {
 	if ide.Mod != cte.ModeloCTeOS {
 		e = append(e, erro("ide.mod", "modelo %q; este pacote implementa o 67", ide.Mod))
 	}
+	e = append(e, deCTe(cte.ValidarTipoCTe(ide.TpCTe))...)
 	if ide.NatOp == "" {
 		e = append(e, erro("ide.natOp", "natureza da operação é obrigatória"))
 	}
@@ -131,7 +133,27 @@ func (c *CTeOS) validarIde() Erros {
 		}
 	}
 
-	if ide.TpEmis.Contingencia() {
+	// O percurso do veículo: UF válidas, até 25 (infPercurso, maxOccurs 25).
+	if len(ide.InfPercurso) > 25 {
+		e = append(e, erro("ide.infPercurso", "%d UF no percurso; o leiaute aceita até 25", len(ide.InfPercurso)))
+	}
+	for i, p := range ide.InfPercurso {
+		if _, err := uf.PorSigla(p.UFPer); err != nil {
+			e = append(e, erro(fmt.Sprintf("ide.infPercurso[%d].UFPer", i), "%v", err))
+		}
+	}
+
+	// O TCTeOS aceita menos formas que o CT-e: sem o Regime Especial NFF (3) e sem EPEC (4).
+	switch ide.TpEmis {
+	case cte.EmissaoNormal, cte.EmissaoContingenciaOffline, cte.EmissaoSVCRS, cte.EmissaoSVCSP:
+	default:
+		e = append(e, erro("ide.tpEmis", "forma de emissão %q fora do leiaute do CT-e OS (1, 2, 7 ou 8)", ide.TpEmis))
+	}
+	e = append(e, deCTe(cte.ValidarCompraGov("ide.gCompraGov", ide.GCompraGov))...)
+	e = append(e, deCTe(cte.ValidarPagamentos("ide", ide.TpPagAnt, ide.GPagAntecipado, ide.GMultaJuros))...)
+	e = append(e, deCTe(cte.ValidarPgtoVinc("pgtoVinc", c.InfCte.PgtoVinc))...)
+
+	if ide.TpEmis.ExigeEntradaEmContingencia() {
 		if ide.DhCont == nil || ide.DhCont.Vazia() {
 			e = append(e, erro("ide.dhCont", "emissão em contingência exige a data e hora de entrada"))
 		}
@@ -139,8 +161,8 @@ func (c *CTeOS) validarIde() Erros {
 			e = append(e, erro("ide.xJust",
 				"justificativa tem %d caracteres; o leiaute aceita de 15 a 256", tamanho))
 		}
-	} else if ide.XJust != "" {
-		e = append(e, erro("ide.xJust", "justificativa só é permitida na emissão em contingência"))
+	} else if ide.XJust != "" || (ide.DhCont != nil && !ide.DhCont.Vazia()) {
+		e = append(e, erro("ide.xJust", "data de entrada e justificativa só vão na contingência offline (tpEmis 2)"))
 	}
 	return e
 }
@@ -170,7 +192,11 @@ func (c *CTeOS) validarEmitente() Erros {
 	if emit.IE == "" {
 		e = append(e, erro("emit.IE", "inscrição estadual é obrigatória"))
 	}
-	e = append(e, validarEndereco("emit.enderEmit", &emit.EnderEmit)...)
+	endereco := emit.EnderEmit.Endereco()
+	e = append(e, validarEndereco("emit.enderEmit", &endereco)...)
+	if emit.CRT != "1" && emit.CRT != "2" && emit.CRT != "3" && emit.CRT != "4" {
+		e = append(e, erro("emit.CRT", "regime tributário %q fora do leiaute (TCRT: 1, 2, 3 ou 4)", emit.CRT))
+	}
 	return e
 }
 
@@ -254,6 +280,8 @@ func (c *CTeOS) validarPrestacao() Erros {
 		for i, comp := range v.Comp {
 			if comp.XNome == "" {
 				e = append(e, erro(fmt.Sprintf("vPrest.Comp[%d].xNome", i), "nome do componente é obrigatório"))
+			} else if tamanho := len([]rune(comp.XNome)); tamanho > 15 {
+				e = append(e, erro(fmt.Sprintf("vPrest.Comp[%d].xNome", i), "nome do componente tem %d caracteres; o leiaute aceita até 15", tamanho))
 			}
 			soma = soma.Somar(comp.VComp)
 		}
@@ -267,6 +295,19 @@ func (c *CTeOS) validarPrestacao() Erros {
 
 func (c *CTeOS) validarImposto() Erros {
 	var e Erros
+	e = append(e, deCTe(cte.ValidarIBSCBS("imp.IBSCBS", c.InfCte.Imp.IBSCBS))...)
+	if f := c.InfCte.Imp.InfTribFed; f != nil {
+		for _, v := range []struct {
+			campo string
+			valor *tipos.Decimal
+		}{
+			{"vPIS", f.VPIS}, {"vCOFINS", f.VCOFINS}, {"vIR", f.VIR}, {"vINSS", f.VINSS}, {"vCSLL", f.VCSLL},
+		} {
+			if v.valor != nil && v.valor.Negativo() {
+				e = append(e, erro("imp.infTribFed."+v.campo, "o valor não pode ser negativo"))
+			}
+		}
+	}
 	if !c.InfCte.Imp.ICMS.Preenchido() {
 		return append(e, erro("imp.ICMS", "preencha exatamente uma variação do grupo ICMS"))
 	}
@@ -304,6 +345,8 @@ func (c *CTeOS) validarNorm() Erros {
 
 	if n.InfServico.XDescServ == "" {
 		e = append(e, erro("infCTeNorm.infServico.xDescServ", "a descrição do serviço é obrigatória"))
+	} else if tamanho := len([]rune(n.InfServico.XDescServ)); tamanho > 30 {
+		e = append(e, erro("infCTeNorm.infServico.xDescServ", "a descrição do serviço tem %d caracteres; o leiaute aceita até 30", tamanho))
 	}
 	if q := n.InfServico.InfQ; q != nil && (q.QCarga.EhZero() || q.QCarga.Negativo()) {
 		e = append(e, erro("infCTeNorm.infServico.infQ.qCarga",
@@ -369,6 +412,10 @@ func (c *CTeOS) validarModal(m *InfModal) Erros {
 			}
 		}
 		if p := v.Prop; p != nil {
+			if p.TpProp != ProprietarioTACAgregado && p.TpProp != ProprietarioTACIndependente && p.TpProp != ProprietarioOutros {
+				e = append(e, erro("infCTeNorm.infModal.rodoOS.veic.prop.tpProp",
+					"tipo do proprietário %q fora do leiaute (0 TAC agregado, 1 TAC independente, 2 outros)", p.TpProp))
+			}
 			switch {
 			case p.CNPJ != "" && p.CPF != "":
 				e = append(e, erro("infCTeNorm.infModal.rodoOS.veic.prop",
@@ -409,6 +456,55 @@ func (c *CTeOS) validarModal(m *InfModal) Erros {
 		default:
 			e = append(e, erro("infCTeNorm.infModal.rodoOS.infFretamento.tpFretamento",
 				"tipo %q; use 1 (eventual) ou 2 (contínuo)", f.TpFretamento))
+		}
+	}
+	return e
+}
+
+// deCTe traz para este pacote os erros das conferências compartilhadas do pacote cte.
+func deCTe(erros cte.Erros) Erros {
+	out := make(Erros, 0, len(erros))
+	for _, e := range erros {
+		out = append(out, Erro{Campo: e.Campo, Mensagem: e.Mensagem})
+	}
+	return out
+}
+
+// validarForaDoLeiaute recusa o que os tipos compartilhados com o CT-e admitem e o leiaute do CT-e OS não tem: a
+// estrutura é a mesma, mas o esquema do OS não prevê esses campos, e o documento seria recusado.
+func (c *CTeOS) validarForaDoLeiaute() Erros {
+	var e Erros
+	if compl := c.InfCte.Compl; compl != nil {
+		for _, campo := range []struct {
+			nome       string
+			preenchido bool
+		}{
+			{"fluxo", compl.Fluxo != nil},
+			{"Entrega", compl.Entrega != nil},
+			{"origCalc", compl.OrigCalc != ""},
+			{"destCalc", compl.DestCalc != ""},
+		} {
+			if campo.preenchido {
+				e = append(e, erro("compl."+campo.nome, "o CT-e OS não tem o %s", campo.nome))
+			}
+		}
+	}
+	if c.InfCte.Emit.CPF != "" {
+		e = append(e, erro("emit.CPF", "o emitente do CT-e OS é identificado pelo CNPJ"))
+	}
+	if c.InfCte.Imp.ICMS.ICMS60 != nil {
+		e = append(e, erro("imp.ICMS.ICMS60", "o CT-e OS não tem o ICMS60"))
+	}
+	if norm := c.InfCte.InfCTeNorm; norm != nil && norm.InfCteSub != nil {
+		sub := norm.InfCteSub
+		if sub.IndAlteraToma != "" {
+			e = append(e, erro("infCTeNorm.infCteSub.indAlteraToma", "o CT-e OS não tem o indAlteraToma"))
+		}
+		if sub.RefCteAnu != "" { //nolint:staticcheck // Recusa o campo que só existe por compatibilidade.
+			e = append(e, erro("infCTeNorm.infCteSub.refCteAnu", "o leiaute 4.00 não tem o refCteAnu"))
+		}
+		if sub.TomaICMS != nil { //nolint:staticcheck // Recusa o campo que só existe por compatibilidade.
+			e = append(e, erro("infCTeNorm.infCteSub.tomaICMS", "o leiaute 4.00 não tem o tomaICMS"))
 		}
 	}
 	return e

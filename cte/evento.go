@@ -1,17 +1,21 @@
 package cte
 
 import (
+	"crypto/sha1" //nolint:gosec // G505: o leiaute da NT 2019.001 fixa o SHA-1 no hash da entrega; não é segurança.
+	"encoding/base64"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/internal/norm"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/internal/norm"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // TipoEvento identifica um evento do CT-e.
@@ -27,13 +31,44 @@ const (
 	// foi prestado como o conhecimento descreve. Diferente dos demais, quem o
 	// registra não é o emitente.
 	EventoPrestacaoDesacordo TipoEvento = "610110"
+	// EventoComprovanteEntrega registra a entrega concluída (NT 2019.001).
+	EventoComprovanteEntrega TipoEvento = "110180"
+	// EventoCancelamentoComprovanteEntrega cancela um comprovante de entrega
+	// registrado por engano.
+	EventoCancelamentoComprovanteEntrega TipoEvento = "110181"
+	// EventoInsucessoEntrega registra a tentativa de entrega que não deu certo
+	// (NT 2023.002).
+	EventoInsucessoEntrega TipoEvento = "110190"
+	// EventoCancelamentoInsucessoEntrega cancela um insucesso registrado por
+	// engano.
+	EventoCancelamentoInsucessoEntrega TipoEvento = "110191"
 )
 
 var descricoesEvento = map[TipoEvento]string{
-	EventoCartaCorrecao:      "Carta de Correcao",
-	EventoCancelamento:       "Cancelamento",
-	EventoPrestacaoDesacordo: "Prestacao do Servico em Desacordo",
+	EventoCartaCorrecao:                  "Carta de Correcao",
+	EventoCancelamento:                   "Cancelamento",
+	EventoPrestacaoDesacordo:             "Prestacao do Servico em Desacordo",
+	EventoComprovanteEntrega:             "Comprovante de Entrega do CT-e",
+	EventoCancelamentoComprovanteEntrega: "Cancelamento do Comprovante de Entrega do CT-e",
+	EventoInsucessoEntrega:               "Insucesso na Entrega do CT-e",
+	EventoCancelamentoInsucessoEntrega:   "Cancelamento do Insucesso de Entrega do CT-e",
 }
+
+// sequenciasEvento é o maior nSeqEvento que a SEFAZ aceita para cada tipo (MOC
+// 4.00, regra O01 de cada evento; NT 2019.001 e NT 2023.002): o cancelamento é
+// um só; acima do limite, a rejeição é a 636.
+var sequenciasEvento = map[TipoEvento]int{
+	EventoCartaCorrecao:                  20,
+	EventoCancelamento:                   1,
+	EventoPrestacaoDesacordo:             20,
+	EventoComprovanteEntrega:             99,
+	EventoCancelamentoComprovanteEntrega: 99,
+	EventoInsucessoEntrega:               999,
+	EventoCancelamentoInsucessoEntrega:   999,
+}
+
+// SequenciaMaxima é o maior número sequencial que a SEFAZ aceita para o tipo.
+func (t TipoEvento) SequenciaMaxima() int { return sequenciasEvento[t] }
 
 // Descricao devolve o texto do campo descEvento correspondente ao tipo.
 func (t TipoEvento) Descricao() string { return descricoesEvento[t] }
@@ -82,9 +117,9 @@ type InfEventoCTe struct {
 	Id         string         `xml:"Id,attr"`
 	COrgao     int            `xml:"cOrgao"`
 	TpAmb      Ambiente       `xml:"tpAmb"`
-	CNPJ       string         `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ       string         `xml:"CNPJ,omitempty" norm:"alnum"`
 	CPF        string         `xml:"CPF,omitempty" norm:"num"`
-	ChCTe      string         `xml:"chCTe" norm:"num"`
+	ChCTe      string         `xml:"chCTe" norm:"alnum"`
 	DhEvento   tipos.DataHora `xml:"dhEvento"`
 	TpEvento   TipoEvento     `xml:"tpEvento"`
 	NSeqEvento int            `xml:"nSeqEvento"`
@@ -95,10 +130,78 @@ type InfEventoCTe struct {
 type DetEvento struct {
 	VersaoEvento string `xml:"versaoEvento,attr"`
 
-	EvCartaCorrecao *EvCartaCorrecao `xml:"evCCeCTe,omitempty"`
-	EvCancelamento  *EvCancelamento  `xml:"evCancCTe,omitempty"`
-	EvDesacordo     *EvDesacordo     `xml:"evPrestDesacordo,omitempty"`
+	EvCartaCorrecao                  *EvCartaCorrecao                  `xml:"evCCeCTe,omitempty"`
+	EvCancelamento                   *EvCancelamento                   `xml:"evCancCTe,omitempty"`
+	EvDesacordo                      *EvDesacordo                      `xml:"evPrestDesacordo,omitempty"`
+	EvComprovanteEntrega             *EvComprovanteEntrega             `xml:"evCECTe,omitempty"`
+	EvCancelamentoComprovanteEntrega *EvCancelamentoComprovanteEntrega `xml:"evCancCECTe,omitempty"`
+	EvInsucessoEntrega               *EvInsucessoEntrega               `xml:"evIECTe,omitempty"`
+	EvCancelamentoInsucessoEntrega   *EvCancelamentoInsucessoEntrega   `xml:"evCancIECTe,omitempty"`
 }
+
+// EntregaNFe é uma NF-e do comprovante ou do insucesso da entrega.
+type EntregaNFe struct {
+	ChNFe string `xml:"chNFe" norm:"alnum"`
+}
+
+// EvComprovanteEntrega é o detalhamento do comprovante de entrega, na ordem do
+// evCECTe_v4.00.xsd.
+type EvComprovanteEntrega struct {
+	DescEvento    string         `xml:"descEvento"`
+	NProt         string         `xml:"nProt" norm:"num"`
+	DhEntrega     tipos.DataHora `xml:"dhEntrega"`
+	NDoc          string         `xml:"nDoc"`
+	XNome         string         `xml:"xNome"`
+	Latitude      string         `xml:"latitude,omitempty"`
+	Longitude     string         `xml:"longitude,omitempty"`
+	HashEntrega   string         `xml:"hashEntrega" norm:"-"`
+	DhHashEntrega tipos.DataHora `xml:"dhHashEntrega"`
+	InfEntrega    []EntregaNFe   `xml:"infEntrega,omitempty"`
+}
+
+// EvCancelamentoComprovanteEntrega é o detalhamento do cancelamento do
+// comprovante de entrega.
+type EvCancelamentoComprovanteEntrega struct {
+	DescEvento string `xml:"descEvento"`
+	NProt      string `xml:"nProt" norm:"num"`
+	NProtCE    string `xml:"nProtCE" norm:"num"`
+}
+
+// EvInsucessoEntrega é o detalhamento do insucesso na entrega, na ordem do
+// evIECTe_v4.00.xsd.
+type EvInsucessoEntrega struct {
+	DescEvento             string          `xml:"descEvento"`
+	NProt                  string          `xml:"nProt" norm:"num"`
+	DhTentativaEntrega     tipos.DataHora  `xml:"dhTentativaEntrega"`
+	NTentativa             string          `xml:"nTentativa,omitempty" norm:"num"`
+	TpMotivo               MotivoInsucesso `xml:"tpMotivo"`
+	XJustMotivo            string          `xml:"xJustMotivo,omitempty"`
+	Latitude               string          `xml:"latitude,omitempty"`
+	Longitude              string          `xml:"longitude,omitempty"`
+	HashTentativaEntrega   string          `xml:"hashTentativaEntrega" norm:"-"`
+	DhHashTentativaEntrega tipos.DataHora  `xml:"dhHashTentativaEntrega"`
+	InfEntrega             []EntregaNFe    `xml:"infEntrega,omitempty"`
+}
+
+// EvCancelamentoInsucessoEntrega é o detalhamento do cancelamento do
+// insucesso na entrega.
+type EvCancelamentoInsucessoEntrega struct {
+	DescEvento string `xml:"descEvento"`
+	NProt      string `xml:"nProt" norm:"num"`
+	NProtIE    string `xml:"nProtIE" norm:"num"`
+}
+
+// MotivoInsucesso é o tpMotivo do insucesso na entrega.
+type MotivoInsucesso string
+
+// Os motivos do insucesso (NT 2023.002, IP06). O motivo "outros" exige a
+// justificativa.
+const (
+	MotivoRecebedorNaoEncontrado MotivoInsucesso = "1"
+	MotivoRecusaDoRecebedor      MotivoInsucesso = "2"
+	MotivoEnderecoInexistente    MotivoInsucesso = "3"
+	MotivoOutros                 MotivoInsucesso = "4"
+)
 
 // EvCartaCorrecao é o detalhamento da carta de correção.
 type EvCartaCorrecao struct {
@@ -139,9 +242,10 @@ type EvDesacordo struct {
 }
 
 // MontarIdEvento compõe o atributo Id de um evento: "ID", o tipo, a chave de
-// acesso e o número sequencial com dois dígitos.
+// acesso e o número sequencial com três dígitos (MOC 4.00, IP04; o esquema só
+// aceita os 55 caracteres).
 func MontarIdEvento(tipo TipoEvento, chaveAcesso string, sequencia int) string {
-	return fmt.Sprintf("ID%s%s%02d", string(tipo), chaveAcesso, sequencia)
+	return fmt.Sprintf("ID%s%s%03d", string(tipo), chaveAcesso, sequencia)
 }
 
 // DadosCancelamento descreve o cancelamento de um conhecimento.
@@ -273,6 +377,239 @@ func NovoDesacordo(d DadosDesacordo) (*Evento, error) {
 	})
 }
 
+// HashEntrega é o hash que o comprovante e o insucesso da entrega levam: o
+// SHA-1, em Base64, da chave do CT-e seguida da imagem (assinatura, foto) em
+// Base64 (NT 2019.001, IP09; NT 2023.002, IP10). A SEFAZ não confere o
+// conteúdo: o hash serve ao emitente para provar a imagem que guardou.
+func HashEntrega(chaveAcesso string, imagem []byte) string {
+	soma := sha1.Sum([]byte(chave.Limpar(chaveAcesso) + base64.StdEncoding.EncodeToString(imagem))) //nolint:gosec // G401: SHA-1 fixado pelo leiaute.
+	return base64.StdEncoding.EncodeToString(soma[:])
+}
+
+// coordenada segue o TLatitude e o TLongitude do esquema: seis casas decimais.
+var (
+	latitudeValida  = regexp.MustCompile(`^-?([0-9]|[1-8][0-9]|90)\.[0-9]{6}$`)
+	longitudeValida = regexp.MustCompile(`^-?([0-9]|[1-9][0-9]|1[0-7][0-9]|180)\.[0-9]{6}$`)
+	hashValido      = regexp.MustCompile(`^[A-Za-z0-9+/]{27}=$`)
+)
+
+// LocalEntrega é onde e quando a entrega (ou a tentativa) aconteceu, com a
+// prova guardada pelo emitente.
+type LocalEntrega struct {
+	// Latitude e Longitude com seis casas, como "-23.550520"; opcionais, mas
+	// juntas.
+	Latitude, Longitude string
+	// Hash é o [HashEntrega] da imagem guardada.
+	Hash string
+	// DataHoraHash é quando o hash foi gerado.
+	DataHoraHash tipos.DataHora
+}
+
+func (l LocalEntrega) conferir() error {
+	if (l.Latitude == "") != (l.Longitude == "") {
+		return fmt.Errorf("%w: latitude e longitude vão juntas", ErrDadosInvalidos)
+	}
+	if l.Latitude != "" && (!latitudeValida.MatchString(l.Latitude) || !longitudeValida.MatchString(l.Longitude)) {
+		return fmt.Errorf("%w: coordenada %q, %q; use graus com seis casas decimais", ErrDadosInvalidos, l.Latitude, l.Longitude)
+	}
+	// O esquema do insucesso deixa o hash opcional (evIECTe, minOccurs 0), mas a NT 2023.002 (IP10) e a NT 2019.001
+	// (IP09) o pedem 1-1: vale o mais estreito.
+	if !hashValido.MatchString(l.Hash) {
+		return fmt.Errorf("%w: o hash da entrega tem 28 caracteres em Base64 (use HashEntrega)", ErrDadosInvalidos)
+	}
+	if l.DataHoraHash.Vazia() {
+		return fmt.Errorf("%w: informe quando o hash foi gerado", ErrDadosInvalidos)
+	}
+	return nil
+}
+
+func entregasNFe(chaves []string) ([]EntregaNFe, error) {
+	if len(chaves) > 2000 {
+		return nil, fmt.Errorf("%w: até 2000 NF-e por evento", ErrDadosInvalidos)
+	}
+	saida := make([]EntregaNFe, len(chaves))
+	for i, c := range chaves {
+		// TChDFe: 44 dígitos com o verificador; o emitente da NF-e pode ser CPF (produtor rural), que o chave.Validar
+		// (de documento com CNPJ) recusaria.
+		limpa := chave.Limpar(c)
+		if !chaveDFe.MatchString(limpa) || limpa[20:22] != "55" || strconv.Itoa(chave.DigitoVerificador(limpa[:43])) != limpa[43:] {
+			return nil, fmt.Errorf("%w: NF-e %d: chave %q inválida", ErrDadosInvalidos, i+1, c)
+		}
+		saida[i] = EntregaNFe{ChNFe: limpa}
+	}
+	return saida, nil
+}
+
+// chaveDFe é o TChDFe do esquema: o CNPJ (alfanumérico, NT 2025.001) ou o CPF nas posições do emitente.
+var chaveDFe = regexp.MustCompile(`^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$`)
+
+// DadosComprovanteEntrega descreve o comprovante de entrega do CT-e.
+type DadosComprovanteEntrega struct {
+	Chave     string
+	CNPJ, CPF string
+	Ambiente  Ambiente
+	UF        uf.UF
+	Sequencia int
+	DataHora  tipos.DataHora
+	// Protocolo é o da autorização do CT-e.
+	Protocolo string
+	// Entrega é quando a entrega terminou.
+	Entrega tipos.DataHora
+	// Documento e Nome de quem recebeu (2 a 20 e 2 a 60 caracteres).
+	Documento, Nome string
+	Local           LocalEntrega
+	// NFe são as chaves entregues: obrigatórias no CT-e normal com NF-e,
+	// proibidas nos outros tipos de serviço.
+	NFe []string
+}
+
+// NovoComprovanteEntrega monta o comprovante de entrega (110180).
+func NovoComprovanteEntrega(d DadosComprovanteEntrega) (*Evento, error) {
+	protocolo := apenasDigitos(d.Protocolo)
+	switch {
+	case protocolo == "":
+		return nil, fmt.Errorf("%w: o comprovante exige o protocolo de autorização", ErrDadosInvalidos)
+	case d.Entrega.Vazia():
+		return nil, fmt.Errorf("%w: informe quando a entrega terminou", ErrDadosInvalidos)
+	case len([]rune(strings.TrimSpace(d.Documento))) < 2 || len([]rune(strings.TrimSpace(d.Documento))) > 20:
+		return nil, fmt.Errorf("%w: o documento de quem recebeu tem de 2 a 20 caracteres", ErrDadosInvalidos)
+	case len([]rune(strings.TrimSpace(d.Nome))) < 2 || len([]rune(strings.TrimSpace(d.Nome))) > 60:
+		return nil, fmt.Errorf("%w: o nome de quem recebeu tem de 2 a 60 caracteres", ErrDadosInvalidos)
+	}
+	if err := d.Local.conferir(); err != nil {
+		return nil, err
+	}
+	nfe, err := entregasNFe(d.NFe)
+	if err != nil {
+		return nil, err
+	}
+	return montarEvento(EventoComprovanteEntrega, comum{
+		Chave: d.Chave, CNPJ: d.CNPJ, CPF: d.CPF, Ambiente: d.Ambiente,
+		UF: d.UF, Sequencia: d.Sequencia, DataHora: d.DataHora,
+	}, DetEvento{EvComprovanteEntrega: &EvComprovanteEntrega{
+		NProt: protocolo, DhEntrega: d.Entrega, NDoc: strings.TrimSpace(d.Documento), XNome: strings.TrimSpace(d.Nome),
+		Latitude: d.Local.Latitude, Longitude: d.Local.Longitude, HashEntrega: d.Local.Hash, DhHashEntrega: d.Local.DataHoraHash,
+		InfEntrega: nfe,
+	}})
+}
+
+// DadosInsucessoEntrega descreve o insucesso na entrega do CT-e.
+type DadosInsucessoEntrega struct {
+	Chave     string
+	CNPJ, CPF string
+	Ambiente  Ambiente
+	UF        uf.UF
+	Sequencia int
+	DataHora  tipos.DataHora
+	// Protocolo é o da autorização do CT-e.
+	Protocolo string
+	// Tentativa é quando se tentou entregar; Numero, a tentativa (opcional,
+	// até 999).
+	Tentativa tipos.DataHora
+	Numero    int
+	Motivo    MotivoInsucesso
+	// Justificativa é obrigatória no motivo "outros" (15 a 256 no esquema).
+	Justificativa string
+	Local         LocalEntrega
+	// NFe são as chaves não entregues: obrigatórias no CT-e normal com NF-e,
+	// proibidas nos outros tipos de serviço.
+	NFe []string
+}
+
+// NovoInsucessoEntrega monta o insucesso na entrega (110190).
+func NovoInsucessoEntrega(d DadosInsucessoEntrega) (*Evento, error) {
+	protocolo := apenasDigitos(d.Protocolo)
+	switch {
+	case protocolo == "":
+		return nil, fmt.Errorf("%w: o insucesso exige o protocolo de autorização", ErrDadosInvalidos)
+	case d.Tentativa.Vazia():
+		return nil, fmt.Errorf("%w: informe quando foi a tentativa de entrega", ErrDadosInvalidos)
+	case d.Numero < 0 || d.Numero > 999:
+		return nil, fmt.Errorf("%w: a tentativa %d não cabe em três dígitos", ErrDadosInvalidos, d.Numero)
+	}
+	switch d.Motivo {
+	case MotivoRecebedorNaoEncontrado, MotivoRecusaDoRecebedor, MotivoEnderecoInexistente:
+		if d.Justificativa != "" {
+			return nil, fmt.Errorf("%w: a justificativa só vai no motivo outros", ErrDadosInvalidos)
+		}
+	case MotivoOutros:
+		if n := len([]rune(strings.TrimSpace(d.Justificativa))); n < 15 || n > 256 {
+			return nil, fmt.Errorf("%w: a justificativa do motivo outros tem %d caracteres; o leiaute aceita de 15 a 256", ErrDadosInvalidos, n)
+		}
+	default:
+		return nil, fmt.Errorf("%w: motivo %q; use 1 a 4", ErrDadosInvalidos, d.Motivo)
+	}
+	if err := d.Local.conferir(); err != nil {
+		return nil, err
+	}
+	nfe, err := entregasNFe(d.NFe)
+	if err != nil {
+		return nil, err
+	}
+	numero := ""
+	if d.Numero > 0 {
+		numero = fmt.Sprintf("%03d", d.Numero)
+	}
+	return montarEvento(EventoInsucessoEntrega, comum{
+		Chave: d.Chave, CNPJ: d.CNPJ, CPF: d.CPF, Ambiente: d.Ambiente,
+		UF: d.UF, Sequencia: d.Sequencia, DataHora: d.DataHora,
+	}, DetEvento{EvInsucessoEntrega: &EvInsucessoEntrega{
+		NProt: protocolo, DhTentativaEntrega: d.Tentativa, NTentativa: numero, TpMotivo: d.Motivo,
+		XJustMotivo: strings.TrimSpace(d.Justificativa), Latitude: d.Local.Latitude, Longitude: d.Local.Longitude,
+		HashTentativaEntrega: d.Local.Hash, DhHashTentativaEntrega: d.Local.DataHoraHash, InfEntrega: nfe,
+	}})
+}
+
+// DadosCancelamentoEntrega descreve o cancelamento de um comprovante ou de um
+// insucesso de entrega.
+type DadosCancelamentoEntrega struct {
+	Chave     string
+	CNPJ, CPF string
+	Ambiente  Ambiente
+	UF        uf.UF
+	Sequencia int
+	DataHora  tipos.DataHora
+	// Protocolo é o da autorização do CT-e; ProtocoloEvento, o do evento que
+	// se cancela.
+	Protocolo, ProtocoloEvento string
+}
+
+func (d DadosCancelamentoEntrega) protocolos() (string, string, error) {
+	cte, evento := apenasDigitos(d.Protocolo), apenasDigitos(d.ProtocoloEvento)
+	if cte == "" || evento == "" {
+		return "", "", fmt.Errorf("%w: o cancelamento exige o protocolo do CT-e e o do evento", ErrDadosInvalidos)
+	}
+	return cte, evento, nil
+}
+
+func (d DadosCancelamentoEntrega) comum() comum {
+	return comum{Chave: d.Chave, CNPJ: d.CNPJ, CPF: d.CPF, Ambiente: d.Ambiente, UF: d.UF, Sequencia: d.Sequencia, DataHora: d.DataHora}
+}
+
+// NovoCancelamentoComprovanteEntrega monta o cancelamento do comprovante de
+// entrega (110181).
+func NovoCancelamentoComprovanteEntrega(d DadosCancelamentoEntrega) (*Evento, error) {
+	protocolo, evento, err := d.protocolos()
+	if err != nil {
+		return nil, err
+	}
+	return montarEvento(EventoCancelamentoComprovanteEntrega, d.comum(), DetEvento{
+		EvCancelamentoComprovanteEntrega: &EvCancelamentoComprovanteEntrega{NProt: protocolo, NProtCE: evento},
+	})
+}
+
+// NovoCancelamentoInsucessoEntrega monta o cancelamento do insucesso na
+// entrega (110191).
+func NovoCancelamentoInsucessoEntrega(d DadosCancelamentoEntrega) (*Evento, error) {
+	protocolo, evento, err := d.protocolos()
+	if err != nil {
+		return nil, err
+	}
+	return montarEvento(EventoCancelamentoInsucessoEntrega, d.comum(), DetEvento{
+		EvCancelamentoInsucessoEntrega: &EvCancelamentoInsucessoEntrega{NProt: protocolo, NProtIE: evento},
+	})
+}
+
 func conferirJustificativa(texto string) error {
 	if tamanho := len([]rune(texto)); tamanho < 15 || tamanho > 255 {
 		return fmt.Errorf("%w: a justificativa tem %d caracteres; o leiaute aceita de 15 a 255",
@@ -313,6 +650,16 @@ func montarEvento(tipo TipoEvento, c comum, det DetEvento) (*Evento, error) {
 	if c.Ambiente != Producao && c.Ambiente != Homologacao {
 		return nil, fmt.Errorf("%w: ambiente %q; use 1 ou 2", ErrDadosInvalidos, c.Ambiente)
 	}
+	// Sem UF, vale a da chave: o órgão dos eventos do emitente é a UF dele (cOrgao).
+	if c.UF == "" {
+		partes, err := chave.Parse(c.Chave)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrDadosInvalidos, err)
+		}
+		if c.UF, err = uf.PorCodigo(partes.CUF); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrDadosInvalidos, err)
+		}
+	}
 	if !c.UF.Valida() {
 		return nil, fmt.Errorf("%w: UF %q desconhecida", ErrDadosInvalidos, c.UF)
 	}
@@ -321,8 +668,8 @@ func montarEvento(tipo TipoEvento, c comum, det DetEvento) (*Evento, error) {
 	if sequencia == 0 {
 		sequencia = 1
 	}
-	if sequencia < 1 || sequencia > 20 {
-		return nil, fmt.Errorf("%w: sequência %d fora da faixa 1–20", ErrDadosInvalidos, sequencia)
+	if maxima := tipo.SequenciaMaxima(); sequencia < 1 || sequencia > maxima {
+		return nil, fmt.Errorf("%w: sequência %d fora da faixa 1–%d do evento %s", ErrDadosInvalidos, sequencia, maxima, tipo)
 	}
 
 	quando := c.DataHora
@@ -339,6 +686,14 @@ func montarEvento(tipo TipoEvento, c comum, det DetEvento) (*Evento, error) {
 		det.EvCancelamento.DescEvento = tipo.Descricao()
 	case det.EvDesacordo != nil:
 		det.EvDesacordo.DescEvento = tipo.Descricao()
+	case det.EvComprovanteEntrega != nil:
+		det.EvComprovanteEntrega.DescEvento = tipo.Descricao()
+	case det.EvCancelamentoComprovanteEntrega != nil:
+		det.EvCancelamentoComprovanteEntrega.DescEvento = tipo.Descricao()
+	case det.EvInsucessoEntrega != nil:
+		det.EvInsucessoEntrega.DescEvento = tipo.Descricao()
+	case det.EvCancelamentoInsucessoEntrega != nil:
+		det.EvCancelamentoInsucessoEntrega.DescEvento = tipo.Descricao()
 	}
 
 	chaveLimpa := chave.Limpar(c.Chave)

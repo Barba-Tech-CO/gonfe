@@ -1,11 +1,12 @@
 package nfe_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
 )
 
 // validarPreparada roda o preparo e devolve o resultado da validação. Um erro
@@ -34,7 +35,8 @@ func camposComErro(t *testing.T, err error) map[string]string {
 	if err == nil {
 		return nil
 	}
-	erros, ok := err.(nfe.Erros)
+	var erros nfe.Erros
+	ok := errors.As(err, &erros)
 	if !ok {
 		t.Fatalf("erro do tipo %T, queria nfe.Erros: %v", err, err)
 	}

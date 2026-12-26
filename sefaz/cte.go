@@ -10,12 +10,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mschunke/gonfe/certificado"
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/cte"
-	"github.com/mschunke/gonfe/cteos"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/certificado"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/cte"
+	"github.com/sisgt-sistemas/gonfe/cteos"
+	"github.com/sisgt-sistemas/gonfe/ctesimp"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
 )
 
 // ServicoCTe identifica um serviço web do CT-e.
@@ -34,12 +35,16 @@ const (
 	ServicoCTeConsulta ServicoCTe = "CTeConsultaV4"
 	// ServicoCTeEvento registra eventos do CT-e.
 	ServicoCTeEvento ServicoCTe = "CTeRecepcaoEventoV4"
+	// ServicoCTeRecepcaoSimp autoriza um CT-e Simplificado (NT 2024.002): recepção
+	// síncrona própria, com a mensagem comprimida como a do CT-e e o retorno
+	// retCTeSimp.
+	ServicoCTeRecepcaoSimp ServicoCTe = "CTeRecepcaoSimpV4"
 )
 
 // ServicosCTe lista os serviços implementados.
 func ServicosCTe() []ServicoCTe {
 	return []ServicoCTe{
-		ServicoCTeStatus, ServicoCTeRecepcao, ServicoCTeConsulta, ServicoCTeEvento,
+		ServicoCTeStatus, ServicoCTeRecepcao, ServicoCTeConsulta, ServicoCTeEvento, ServicoCTeRecepcaoSimp,
 	}
 }
 
@@ -70,30 +75,48 @@ var autorizadorCTeDaUF = map[uf.UF]AutorizadorCTe{
 	uf.MT: AutorizadorCTeMT,
 	uf.PR: AutorizadorCTePR,
 	uf.SP: AutorizadorCTeSP,
+	// AP, PE e RR autorizam na Sefaz Virtual de São Paulo (SVSP), que usa os endereços de SP (NT 2012/004 §9;
+	// MOC 4.00 §11; o mesmo no ACBrCTeServicos.ini).
+	uf.AP: AutorizadorCTeSP,
+	uf.PE: AutorizadorCTeSP,
+	uf.RR: AutorizadorCTeSP,
+}
+
+// svcCTeDaUF é a Sefaz Virtual de Contingência de cada UF (NT 2012/004 §9): a SVC-RS atende SP, MT, MS e as UFs da
+// SVSP (AP, PE, RR); a SVC-SP, as demais (RS, as UFs da SVRS, MG e PR).
+var svcCTeDaUF = map[uf.UF]AutorizadorCTe{
+	uf.SP: AutorizadorCTeSVCRS, uf.MT: AutorizadorCTeSVCRS, uf.MS: AutorizadorCTeSVCRS,
+	uf.AP: AutorizadorCTeSVCRS, uf.PE: AutorizadorCTeSVCRS, uf.RR: AutorizadorCTeSVCRS,
 }
 
 // caminhosCTeASMX é o formato de quem expõe os serviços como páginas .asmx sob
 // um diretório por serviço.
 var caminhosCTeASMX = map[ServicoCTe]string{
-	ServicoCTeStatus:   "CTeStatusServicoV4/CTeStatusServicoV4.asmx",
-	ServicoCTeRecepcao: "CTeRecepcaoSincV4/CTeRecepcaoSincV4.asmx",
-	ServicoCTeConsulta: "CTeConsultaV4/CTeConsultaV4.asmx",
-	ServicoCTeEvento:   "CTeRecepcaoEventoV4/CTeRecepcaoEventoV4.asmx",
+	ServicoCTeStatus:       "CTeStatusServicoV4/CTeStatusServicoV4.asmx",
+	ServicoCTeRecepcao:     "CTeRecepcaoSincV4/CTeRecepcaoSincV4.asmx",
+	ServicoCTeConsulta:     "CTeConsultaV4/CTeConsultaV4.asmx",
+	ServicoCTeEvento:       "CTeRecepcaoEventoV4/CTeRecepcaoEventoV4.asmx",
+	ServicoCTeRecepcaoSimp: "CTeRecepcaoSimpV4/CTeRecepcaoSimpV4.asmx",
 }
 
 // caminhosCTeServices é o formato de quem expõe os serviços sem extensão.
 var caminhosCTeServices = map[ServicoCTe]string{
-	ServicoCTeStatus:   "CTeStatusServicoV4",
-	ServicoCTeRecepcao: "CTeRecepcaoSincV4",
-	ServicoCTeConsulta: "CTeConsultaV4",
-	ServicoCTeEvento:   "CTeRecepcaoEventoV4",
+	ServicoCTeStatus:       "CTeStatusServicoV4",
+	ServicoCTeRecepcao:     "CTeRecepcaoSincV4",
+	ServicoCTeConsulta:     "CTeConsultaV4",
+	ServicoCTeEvento:       "CTeRecepcaoEventoV4",
+	ServicoCTeRecepcaoSimp: "CTeRecepcaoSimpV4",
 }
 
 type conjuntoCTe struct {
 	producao    string
 	homologacao string
 	caminhos    map[ServicoCTe]string
+	// fora são os serviços publicados fora do prefixo comum, com o endereço inteiro.
+	fora map[ServicoCTe]enderecosCTe
 }
+
+type enderecosCTe struct{ producao, homologacao string }
 
 // endpointsCTe reproduz os endereços publicados no Portal do CT-e. Como na
 // NF-e, confira-os antes de entrar em produção e sobreponha em
@@ -113,20 +136,22 @@ var endpointsCTe = map[AutorizadorCTe]conjuntoCTe{
 		producao:    "https://nfe.fazenda.sp.gov.br/CTeWS/WS/",
 		homologacao: "https://homologacao.nfe.fazenda.sp.gov.br/CTeWS/WS/",
 		caminhos: map[ServicoCTe]string{
-			ServicoCTeStatus:   "CTeStatusServicoV4.asmx",
-			ServicoCTeRecepcao: "CTeRecepcaoSincV4.asmx",
-			ServicoCTeConsulta: "CTeConsultaV4.asmx",
-			ServicoCTeEvento:   "CTeRecepcaoEventoV4.asmx",
+			ServicoCTeStatus:       "CTeStatusServicoV4.asmx",
+			ServicoCTeRecepcao:     "CTeRecepcaoSincV4.asmx",
+			ServicoCTeConsulta:     "CTeConsultaV4.asmx",
+			ServicoCTeEvento:       "CTeRecepcaoEventoV4.asmx",
+			ServicoCTeRecepcaoSimp: "CTeRecepcaoSimpV4.asmx",
 		},
 	},
 	AutorizadorCTeSVCSP: {
 		producao:    "https://nfe.fazenda.sp.gov.br/CTeWS/WS/",
 		homologacao: "https://homologacao.nfe.fazenda.sp.gov.br/CTeWS/WS/",
 		caminhos: map[ServicoCTe]string{
-			ServicoCTeStatus:   "CTeStatusServicoV4.asmx",
-			ServicoCTeRecepcao: "CTeRecepcaoSincV4.asmx",
-			ServicoCTeConsulta: "CTeConsultaV4.asmx",
-			ServicoCTeEvento:   "CTeRecepcaoEventoV4.asmx",
+			ServicoCTeStatus:       "CTeStatusServicoV4.asmx",
+			ServicoCTeRecepcao:     "CTeRecepcaoSincV4.asmx",
+			ServicoCTeConsulta:     "CTeConsultaV4.asmx",
+			ServicoCTeEvento:       "CTeRecepcaoEventoV4.asmx",
+			ServicoCTeRecepcaoSimp: "CTeRecepcaoSimpV4.asmx",
 		},
 	},
 	AutorizadorCTeMG: {
@@ -143,6 +168,13 @@ var endpointsCTe = map[AutorizadorCTe]conjuntoCTe{
 		producao:    "https://cte.sefaz.mt.gov.br/ctews2/services/",
 		homologacao: "https://homologacao.sefaz.mt.gov.br/ctews2/services/",
 		caminhos:    caminhosCTeServices,
+		// O MT publica o CT-e Simplificado em outra aplicação (cte-ws, não ctews2).
+		fora: map[ServicoCTe]enderecosCTe{
+			ServicoCTeRecepcaoSimp: {
+				producao:    "https://cte.sefaz.mt.gov.br/cte-ws/services/CTeRecepcaoSimpV4",
+				homologacao: "https://homologacao.sefaz.mt.gov.br/cte-ws/services/CTeRecepcaoSimpV4",
+			},
+		},
 	},
 	AutorizadorCTePR: {
 		producao:    "https://cte.fazenda.pr.gov.br/cte4/",
@@ -163,11 +195,30 @@ func AutorizadorCTeDe(unidade uf.UF) (AutorizadorCTe, error) {
 	return AutorizadorCTeSVRS, nil
 }
 
+// ContingenciaCTeDe devolve a Sefaz Virtual de Contingência da UF do emitente e a forma de emissão que o CT-e leva
+// nela (7 na SVC-RS, 8 na SVC-SP). A SVC só recebe depois que a SEFAZ de origem a ativa: confira com o status do
+// serviço na SVC (cStat 113 ativa, 114 desabilitada) antes de emitir.
+func ContingenciaCTeDe(unidade uf.UF) (AutorizadorCTe, cte.TipoEmissao, error) {
+	if !unidade.Valida() {
+		return "", "", fmt.Errorf("sefaz: UF %q desconhecida", unidade)
+	}
+	if svc, ok := svcCTeDaUF[unidade]; ok {
+		return svc, cte.EmissaoSVCRS, nil
+	}
+	return AutorizadorCTeSVCSP, cte.EmissaoSVCSP, nil
+}
+
 // URLCTe devolve o endereço de um serviço de CT-e.
 func URLCTe(autorizador AutorizadorCTe, ambiente cte.Ambiente, servico ServicoCTe) (string, error) {
 	c, ok := endpointsCTe[autorizador]
 	if !ok {
 		return "", fmt.Errorf("sefaz: autorizador de CT-e %q desconhecido", autorizador)
+	}
+	if e, ok := c.fora[servico]; ok {
+		if ambiente == cte.Homologacao {
+			return e.homologacao, nil
+		}
+		return e.producao, nil
 	}
 	caminho, ok := c.caminhos[servico]
 	if !ok {
@@ -253,9 +304,9 @@ func NovoClienteCTe(cfg ConfigCTe) (*ClienteCTe, error) {
 		}
 		configTLS := cfg.TLS
 		if configTLS == nil {
-			configTLS = &tls.Config{
-				Certificates: []tls.Certificate{cfg.Certificado.TLS()},
-				MinVersion:   tls.VersionTLS12,
+			var err error
+			if configTLS, err = ConfigTLS(cfg.Certificado.TLS()); err != nil {
+				return nil, err
 			}
 		}
 		cliente = &http.Client{Transport: &http.Transport{
@@ -287,7 +338,7 @@ func (c *ClienteCTe) URL(servico ServicoCTe) (string, error) {
 
 // RetConsStatServCTe é a resposta da consulta de status do serviço.
 type RetConsStatServCTe struct {
-	XMLName  xml.Name       `xml:"retConsStatServCte"`
+	XMLName  xml.Name       `xml:"retConsStatServCTe"`
 	Versao   string         `xml:"versao,attr"`
 	TpAmb    cte.Ambiente   `xml:"tpAmb"`
 	VerAplic string         `xml:"verAplic"`
@@ -296,7 +347,18 @@ type RetConsStatServCTe struct {
 	CUF      int            `xml:"cUF"`
 	DhRecbto tipos.DataHora `xml:"dhRecbto"`
 	TMed     int            `xml:"tMed,omitempty"`
+	// DhRetorno é a volta prevista do serviço; XObs, informações ao contribuinte (MOC 4.00, HR10 e HR11).
+	DhRetorno string `xml:"dhRetorno,omitempty"`
+	XObs      string `xml:"xObs,omitempty"`
 }
+
+// Os cStat da consulta de status na Sefaz Virtual de Contingência (MOC 4.00, M04 e M05).
+const (
+	// StatusSVCAtiva é o 113: a SVC está em operação para a UF, com a desativação prevista no motivo.
+	StatusSVCAtiva = 113
+	// StatusSVCDesabilitada é o 114: a SEFAZ de origem não ativou a SVC para a UF.
+	StatusSVCDesabilitada = 114
+)
 
 // EmOperacao informa se o ambiente autorizador está disponível.
 func (r *RetConsStatServCTe) EmOperacao() bool {
@@ -325,6 +387,8 @@ type RetConsSitCTe struct {
 	XMotivo  string       `xml:"xMotivo"`
 	CUF      int          `xml:"cUF"`
 	ProtCTe  *cte.ProtCTe `xml:"protCTe,omitempty"`
+	// ProcEventoCTe são os eventos registrados no conhecimento, como a SEFAZ os guarda (MOC 4.00, GR09).
+	ProcEventoCTe []ProcEventoCTe `xml:"procEventoCTe,omitempty"`
 }
 
 // Autorizado informa se o conhecimento consultado está autorizado.
@@ -333,8 +397,8 @@ func (r *RetConsSitCTe) Autorizado() bool { return r != nil && r.ProtCTe.Autoriz
 // StatusServico consulta a disponibilidade do ambiente autorizador de CT-e.
 func (c *ClienteCTe) StatusServico(ctx context.Context) (*RetConsStatServCTe, error) {
 	corpo := fmt.Sprintf(
-		`<consStatServCte xmlns="%s" versao="%s"><tpAmb>%s</tpAmb><xServ>STATUS</xServ></consStatServCte>`,
-		cte.Espaco, cte.Versao, c.cfg.Ambiente)
+		`<consStatServCTe xmlns="%s" versao="%s"><tpAmb>%s</tpAmb><cUF>%d</cUF><xServ>STATUS</xServ></consStatServCTe>`,
+		cte.Espaco, cte.Versao, c.cfg.Ambiente, c.cfg.UF.Codigo())
 
 	var resposta RetConsStatServCTe
 	if err := c.chamar(ctx, ServicoCTeStatus, []byte(corpo), &resposta); err != nil {
@@ -350,14 +414,17 @@ func (c *ClienteCTe) StatusServico(ctx context.Context) (*RetConsStatServCTe, er
 // [cteos.MontarEnvioSincrono] fazem essa preparação. A resposta já traz o
 // protocolo.
 //
-// O mesmo serviço atende aos dois modelos: o 57 e o CT-e OS, modelo 67. O
-// modelo é reconhecido pelo elemento raiz do documento assinado.
+// O mesmo serviço atende aos dois modelos: o 57 e o CT-e OS, modelo 67. O CT-e
+// Simplificado vai para a recepção dele (CTeRecepcaoSimpV4), e a resposta volta
+// no mesmo formato. O documento é reconhecido pelo elemento raiz.
 func (c *ClienteCTe) Autorizar(ctx context.Context, cteAssinado []byte) (*RetCTe, error) {
-	// A ordem importa: "<CTe" também é prefixo de "<CTeOS", então o modelo 67
-	// precisa ser testado primeiro.
+	// A ordem importa: "<CTe" também é prefixo de "<CTeOS" e de "<CTeSimp", então
+	// os dois precisam ser testados primeiro.
 	var mensagem []byte
 	var err error
 	switch {
+	case bytes.Contains(cteAssinado, []byte("<CTeSimp")):
+		return c.autorizarSimplificado(ctx, cteAssinado)
 	case bytes.Contains(cteAssinado, []byte("<CTeOS")):
 		mensagem, err = cteos.MontarEnvioSincrono(cteAssinado)
 	case bytes.Contains(cteAssinado, []byte("<CTe")):
@@ -378,6 +445,59 @@ func (c *ClienteCTe) Autorizar(ctx context.Context, cteAssinado []byte) (*RetCTe
 		return &resposta, err
 	}
 	return &resposta, nil
+}
+
+// autorizarSimplificado transmite um CT-e Simplificado pela recepção dele. O
+// retorno (retCTeSimp) tem os campos do retCTe e o mesmo protCTe.
+func (c *ClienteCTe) autorizarSimplificado(ctx context.Context, assinado []byte) (*RetCTe, error) {
+	mensagem, err := ctesimp.MontarEnvioSincrono(assinado)
+	if err != nil {
+		return nil, err
+	}
+	var simp RetCTeSimp
+	if err := c.chamar(ctx, ServicoCTeRecepcaoSimp, mensagem, &simp); err != nil {
+		return nil, err
+	}
+	resposta := &RetCTe{
+		Versao: simp.Versao, TpAmb: simp.TpAmb, VerAplic: simp.VerAplic, CStat: simp.CStat,
+		XMotivo: simp.XMotivo, CUF: simp.CUF, ProtCTe: simp.ProtCTe,
+	}
+	if err := erroDeStatusCTe(ServicoCTeRecepcaoSimp, resposta.CStat, resposta.XMotivo,
+		cte.StatusAutorizado); err != nil {
+		return resposta, err
+	}
+	return resposta, nil
+}
+
+// RetCTeSimp é a resposta da recepção do CT-e Simplificado (NT 2024.002, retCTeSimp).
+type RetCTeSimp struct {
+	XMLName  xml.Name     `xml:"retCTeSimp"`
+	Versao   string       `xml:"versao,attr"`
+	TpAmb    cte.Ambiente `xml:"tpAmb"`
+	CUF      int          `xml:"cUF"`
+	VerAplic string       `xml:"verAplic"`
+	CStat    int          `xml:"cStat"`
+	XMotivo  string       `xml:"xMotivo"`
+	ProtCTe  *cte.ProtCTe `xml:"protCTe,omitempty"`
+}
+
+// ProcEventoCTe é um evento registrado, com os bytes que a SEFAZ devolveu: o evento assinado e o retorno dela.
+type ProcEventoCTe struct {
+	Versao   string `xml:"versao,attr"`
+	Conteudo []byte `xml:",innerxml"`
+}
+
+// XML devolve o procEventoCTe inteiro, pronto para guardar.
+func (p ProcEventoCTe) XML() []byte {
+	versao := p.Versao
+	if versao == "" {
+		versao = cte.Versao
+	}
+	var b bytes.Buffer
+	b.WriteString(`<procEventoCTe xmlns="` + cte.Espaco + `" versao="` + versao + `">`)
+	b.Write(p.Conteudo)
+	b.WriteString(`</procEventoCTe>`)
+	return b.Bytes()
 }
 
 // ConsultarCTe busca a situação de um conhecimento pela chave de acesso.
@@ -402,7 +522,11 @@ type RetEventoCTe struct {
 	XMLName   xml.Name        `xml:"retEventoCTe"`
 	Versao    string          `xml:"versao,attr"`
 	InfEvento InfRetEventoCTe `xml:"infEvento"`
+	// Bruto é o retEventoCTe como a SEFAZ o devolveu, com a assinatura dela: é o que vai no procEventoCTe.
+	Bruto []byte `xml:"-"`
 }
+
+func (r *RetEventoCTe) guardarBruto(b []byte) { r.Bruto = append([]byte(nil), b...) }
 
 // InfRetEventoCTe são os dados da resposta de um evento.
 type InfRetEventoCTe struct {
@@ -414,9 +538,40 @@ type InfRetEventoCTe struct {
 	XMotivo  string         `xml:"xMotivo"`
 	ChCTe    string         `xml:"chCTe,omitempty"`
 	TpEvento string         `xml:"tpEvento,omitempty"`
+	XEvento  string         `xml:"xEvento,omitempty"`
 	NSeqEven int            `xml:"nSeqEvento,omitempty"`
 	DhRegEve tipos.DataHora `xml:"dhRegEvento,omitempty"`
 	NProt    string         `xml:"nProt,omitempty"`
+}
+
+// MontarProcEventoCTe junta o evento assinado com o retorno da SEFAZ no
+// procEventoCTe, o arquivo que o emitente guarda. Os bytes do evento assinado
+// são preservados, para a assinatura continuar conferindo.
+func MontarProcEventoCTe(eventoAssinado []byte, ret *RetEventoCTe) ([]byte, error) {
+	if ret == nil {
+		return nil, errors.New("sefaz: retorno do evento ausente")
+	}
+	recorte, err := extrairElemento(eventoAssinado, "eventoCTe")
+	if err != nil {
+		return nil, fmt.Errorf("sefaz: evento assinado sem <eventoCTe>: %w", err)
+	}
+	// O retorno como veio, com a assinatura da SEFAZ; montado à mão só quando não há os bytes.
+	retorno := ret.Bruto
+	if len(retorno) == 0 {
+		copia := *ret
+		if copia.Versao == "" {
+			copia.Versao = cte.Versao
+		}
+		if retorno, err = xml.Marshal(copia); err != nil {
+			return nil, fmt.Errorf("sefaz: serializar o retorno do evento: %w", err)
+		}
+	}
+	var b bytes.Buffer
+	b.WriteString(`<procEventoCTe xmlns="` + cte.Espaco + `" versao="` + cte.Versao + `">`)
+	b.Write(recorte)
+	b.Write(retorno)
+	b.WriteString(`</procEventoCTe>`)
+	return b.Bytes(), nil
 }
 
 // Registrado informa se o evento foi aceito e vinculado ao conhecimento.
@@ -478,6 +633,9 @@ func (c *ClienteCTe) chamar(ctx context.Context, servico ServicoCTe, mensagem []
 	if err := xml.Unmarshal(trecho, destino); err != nil {
 		return fmt.Errorf("sefaz: não foi possível interpretar <%s>: %w", nome, err)
 	}
+	if bruto, ok := destino.(interface{ guardarBruto([]byte) }); ok {
+		bruto.guardarBruto(trecho)
+	}
 	return nil
 }
 
@@ -497,10 +655,11 @@ func montarEnvelopeCTe(servico ServicoCTe, mensagem []byte) []byte {
 
 func acaoCTe(s ServicoCTe) string {
 	operacoes := map[ServicoCTe]string{
-		ServicoCTeStatus:   "cteStatusServicoCT",
-		ServicoCTeRecepcao: "cteRecepcao",
-		ServicoCTeConsulta: "cteConsultaCT",
-		ServicoCTeEvento:   "cteRecepcaoEvento",
+		ServicoCTeStatus:       "cteStatusServicoCT",
+		ServicoCTeRecepcao:     "cteRecepcao",
+		ServicoCTeConsulta:     "cteConsultaCT",
+		ServicoCTeEvento:       "cteRecepcaoEvento",
+		ServicoCTeRecepcaoSimp: "cteRecepcaoSimp",
 	}
 	operacao, ok := operacoes[s]
 	if !ok {
@@ -512,13 +671,15 @@ func acaoCTe(s ServicoCTe) string {
 func elementoRespostaCTe(s ServicoCTe) string {
 	switch s {
 	case ServicoCTeStatus:
-		return "retConsStatServCte"
+		return "retConsStatServCTe"
 	case ServicoCTeRecepcao:
 		return "retCTe"
 	case ServicoCTeConsulta:
 		return "retConsSitCTe"
 	case ServicoCTeEvento:
 		return "retEventoCTe"
+	case ServicoCTeRecepcaoSimp:
+		return "retCTeSimp"
 	default:
 		return ""
 	}

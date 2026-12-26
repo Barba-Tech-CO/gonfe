@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/chave"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/uf"
-	"github.com/mschunke/gonfe/validacao"
+	"github.com/sisgt-sistemas/gonfe/chave"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/uf"
+	"github.com/sisgt-sistemas/gonfe/validacao"
 )
 
 // Erro é uma inconsistência encontrada por [CTe.Validar].
@@ -55,6 +55,7 @@ func (c *CTe) Validar() error {
 	e = append(e, c.validarPrestacao()...)
 	e = append(e, c.validarImposto()...)
 	e = append(e, c.validarNorm()...)
+	e = append(e, c.validarForaDoLeiaute()...)
 	if len(e) == 0 {
 		return nil
 	}
@@ -75,6 +76,7 @@ func (c *CTe) validarIde() Erros {
 	if ide.Mod != ModeloCTe {
 		e = append(e, erro("ide.mod", "modelo %q; este pacote implementa o 57", ide.Mod))
 	}
+	e = append(e, ValidarTipoCTe(ide.TpCTe)...)
 	if ide.NatOp == "" {
 		e = append(e, erro("ide.natOp", "natureza da operação é obrigatória"))
 	}
@@ -138,7 +140,16 @@ func (c *CTe) validarIde() Erros {
 		e = append(e, erro("ide.toma4.toma", "o grupo toma4 só cabe ao tomador 4"))
 	}
 
-	if ide.TpEmis.Contingencia() {
+	if !ide.TpEmis.Valida() {
+		e = append(e, erro("ide.tpEmis", "forma de emissão %q fora do leiaute (1, 2, 3, 4, 7 ou 8)", ide.TpEmis))
+	}
+	e = append(e, ValidarCompraGov("ide.gCompraGov", ide.GCompraGov)...)
+	e = append(e, ValidarPagamentos("ide", ide.TpPagAnt, ide.GPagAntecipado, ide.GMultaJuros)...)
+	e = append(e, ValidarPgtoVinc("pgtoVinc", c.InfCte.PgtoVinc)...)
+	e = append(e, ValidarNFF("infSolicNFF", c.InfCte.InfSolicNFF)...)
+	e = append(e, ValidarPAA("infPAA", c.InfCte.InfPAA)...)
+
+	if ide.TpEmis.ExigeEntradaEmContingencia() {
 		if ide.DhCont == nil || ide.DhCont.Vazia() {
 			e = append(e, erro("ide.dhCont", "emissão em contingência exige a data e hora de entrada"))
 		}
@@ -146,8 +157,8 @@ func (c *CTe) validarIde() Erros {
 			e = append(e, erro("ide.xJust",
 				"justificativa tem %d caracteres; o leiaute aceita de 15 a 256", tamanho))
 		}
-	} else if ide.XJust != "" {
-		e = append(e, erro("ide.xJust", "justificativa só é permitida na emissão em contingência"))
+	} else if ide.XJust != "" || (ide.DhCont != nil && !ide.DhCont.Vazia()) {
+		e = append(e, erro("ide.xJust", "data de entrada e justificativa só vão na contingência offline (tpEmis 2)"))
 	}
 	return e
 }
@@ -177,7 +188,12 @@ func (c *CTe) validarEmitente() Erros {
 	if emit.IE == "" {
 		e = append(e, erro("emit.IE", "inscrição estadual é obrigatória"))
 	}
-	e = append(e, validarEndereco("emit.enderEmit", &emit.EnderEmit)...)
+	endereco := emit.EnderEmit.Endereco()
+	e = append(e, validarEndereco("emit.enderEmit", &endereco)...)
+	if !regimeValido(emit.CRT) {
+		e = append(e, erro("emit.CRT", "regime tributário %q fora do leiaute (TCRT: 1, 2, 3 ou 4)", emit.CRT))
+	}
+
 	return e
 }
 
@@ -278,6 +294,8 @@ func (c *CTe) validarPrestacao() Erros {
 		for i, comp := range v.Comp {
 			if comp.XNome == "" {
 				e = append(e, erro(fmt.Sprintf("vPrest.Comp[%d].xNome", i), "nome do componente é obrigatório"))
+			} else if tamanho := len([]rune(comp.XNome)); tamanho > 15 {
+				e = append(e, erro(fmt.Sprintf("vPrest.Comp[%d].xNome", i), "nome do componente tem %d caracteres; o leiaute aceita até 15", tamanho))
 			}
 			soma = soma.Somar(comp.VComp)
 		}
@@ -291,6 +309,7 @@ func (c *CTe) validarPrestacao() Erros {
 
 func (c *CTe) validarImposto() Erros {
 	var e Erros
+	e = append(e, ValidarIBSCBS("imp.IBSCBS", c.InfCte.Imp.IBSCBS)...)
 	if !c.InfCte.Imp.ICMS.Preenchido() {
 		e = append(e, erro("imp.ICMS", "preencha exatamente uma variação do grupo ICMS"))
 		return e
@@ -324,9 +343,7 @@ func (c *CTe) validarNorm() Erros {
 		}
 		return e
 	case CTeAnulacao:
-		if c.InfCte.InfCteAnu == nil {
-			e = append(e, erro("infCteAnu", "o CT-e de anulação precisa apontar o conhecimento anulado"))
-		}
+		// Recusado em ValidarTipoCTe; sem infCTeNorm, como o complementar.
 		return e
 	}
 
@@ -408,4 +425,40 @@ func validarModal(modal Modal, m *InfModal) Erros {
 			`o RNTRC é obrigatório; use "ISENTO" quando couber`))
 	}
 	return e
+}
+
+// regimeValido confere o CRT contra a lista do leiaute (TCRT).
+func regimeValido(crt string) bool {
+	return crt == "1" || crt == "2" || crt == "3" || crt == "4"
+}
+
+// validarForaDoLeiaute recusa os campos que o modelo guarda por compatibilidade e o leiaute 4.00 não tem: eles não
+// saem no XML, e quem os preenche esperaria vê-los no documento.
+func (c *CTe) validarForaDoLeiaute() Erros {
+	var e Erros
+	if c.InfCte.InfCteAnu != nil {
+		e = append(e, erro("infCteAnu", "o leiaute 4.00 não tem o grupo do CT-e de anulação"))
+	}
+	if norm := c.InfCte.InfCTeNorm; norm != nil && norm.InfCteSub != nil {
+		if norm.InfCteSub.RefCteAnu != "" {
+			e = append(e, erro("infCTeNorm.infCteSub.refCteAnu", "o leiaute 4.00 não tem o refCteAnu"))
+		}
+		if norm.InfCteSub.TomaICMS != nil {
+			e = append(e, erro("infCTeNorm.infCteSub.tomaICMS", "o leiaute 4.00 não tem o tomaICMS"))
+		}
+	}
+	return e
+}
+
+// ValidarTipoCTe confere a finalidade do CT-e e do CT-e OS: o esquema 4.00 (TFinCTe) aceita 0 (normal),
+// 1 (complemento) e 3 (substituto). O 2, a anulação, existia no leiaute 3.00.
+func ValidarTipoCTe(t TipoCTe) Erros {
+	switch t {
+	case CTeNormal, CTeComplemento, CTeSubstituto:
+		return nil
+	case CTeAnulacao:
+		return Erros{erro("ide.tpCTe", "o leiaute 4.00 não tem o CT-e de anulação (tpCTe 2)")}
+	default:
+		return Erros{erro("ide.tpCTe", "finalidade %q; o leiaute 4.00 aceita 0 (normal), 1 (complemento) e 3 (substituto)", t)}
+	}
 }

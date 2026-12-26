@@ -14,12 +14,13 @@ package evento
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/mschunke/gonfe/nfe"
-	"github.com/mschunke/gonfe/tipos"
-	"github.com/mschunke/gonfe/xmldsig"
+	"github.com/sisgt-sistemas/gonfe/nfe"
+	"github.com/sisgt-sistemas/gonfe/tipos"
+	"github.com/sisgt-sistemas/gonfe/xmldsig"
 )
 
 // Versao é a versão do leiaute de eventos implementada por este pacote.
@@ -133,11 +134,11 @@ type InfEvento struct {
 	// TpAmb distingue produção de homologação.
 	TpAmb nfe.Ambiente `xml:"tpAmb"`
 	// CNPJ de quem registra o evento.
-	CNPJ string `xml:"CNPJ,omitempty" norm:"num"`
+	CNPJ string `xml:"CNPJ,omitempty" norm:"alnum"`
 	// CPF de quem registra o evento, quando pessoa física.
 	CPF string `xml:"CPF,omitempty" norm:"num"`
 	// ChNFe é a chave de acesso da nota a que o evento se refere.
-	ChNFe string `xml:"chNFe" norm:"num"`
+	ChNFe string `xml:"chNFe" norm:"alnum"`
 	// DhEvento é a data e hora do registro, no fuso do autor.
 	DhEvento tipos.DataHora `xml:"dhEvento"`
 	// TpEvento é o código do evento.
@@ -171,7 +172,7 @@ type DetEvento struct {
 	// realizada.
 	XJust string `xml:"xJust,omitempty"`
 	// ChNFeRef é a chave da nota substituta, no cancelamento por substituição.
-	ChNFeRef string `xml:"chNFeRef,omitempty" norm:"num"`
+	ChNFeRef string `xml:"chNFeRef,omitempty" norm:"alnum"`
 
 	// Carta de correção.
 	XCorrecao string `xml:"xCorrecao,omitempty"`
@@ -240,6 +241,9 @@ func TipoDoXML(dados []byte) (Tipo, error) {
 
 // recortar isola o primeiro elemento com o nome informado, preservando os bytes
 // originais. Aceita o elemento com ou sem prefixo de namespace.
+// errAusente é o elemento que o documento não traz; elemento aberto e não fechado é outro erro.
+var errAusente = errors.New("elemento ausente")
+
 func recortar(dados []byte, nome string) ([]byte, error) {
 	s := string(dados)
 	abertura := -1
@@ -250,7 +254,7 @@ func recortar(dados []byte, nome string) ([]byte, error) {
 		}
 	}
 	if abertura < 0 {
-		return nil, fmt.Errorf("evento: o documento não contém um elemento <%s>", nome)
+		return nil, fmt.Errorf("evento: o documento não contém um elemento <%s>: %w", nome, errAusente)
 	}
 	fechamento := "</" + prefixo + nome + ">"
 	fim := strings.LastIndex(s, fechamento)
