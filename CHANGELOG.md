@@ -42,6 +42,13 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - O Simples informa o `Prod.CAtivSN` em todo item (NT 2026.005, item 2.2). A NT
   não tem regra de rejeição para a falta dele, e o `Validar` só o cobra no item
   que já tem o `Imposto.IBSCBS`.
+- Diferimento perto de 100% com redução de base: a fórmula da NT 2025.002
+  (diferimento sobre a base cheia, UB23-10 e UB35-10) dá valor negativo, que o
+  leiaute não aceita. O `Validar` espera zero nesse caso, e isso não foi
+  confirmado na SEFAZ.
+- `Validar` ainda entra em pânico ao somar ou conferir totais com valores fora do
+  formato do XML (gigantes ou com casas a mais), como já acontecia com os totais
+  do ICMS. Confira o esquema antes, com `xsd.Validar`, em XML de terceiros.
 - A NT 2025.002 v1.60 torna o `vBCIBSCBS` do total facultativo, mas o esquema
   010i v1.02 ainda o exige: a biblioteca sempre o escreve.
 
