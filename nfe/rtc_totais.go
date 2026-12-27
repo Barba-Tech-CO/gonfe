@@ -6,7 +6,7 @@ import "github.com/Barba-Tech-CO/gonfe/tipos"
 // NT 2026.005). Cada grupo só existe quando algum item o tem. As regras não excluem o item com indTot zero.
 func (n *NFe) calcularTotaisRTC() {
 	total := &n.InfNFe.Total
-	total.ISTot, total.IBSCBSTot = nil, nil
+	total.ISTot, total.IBSCBSTot, total.VNFTot = nil, nil, nil
 
 	temVItem := len(n.InfNFe.Det) > 0
 	var vNFTot tipos.Decimal
@@ -29,7 +29,7 @@ func (n *NFe) calcularTotaisRTC() {
 			total.IBSCBSTot.somar(g)
 		}
 	}
-	// Sem o vItem em todos os itens não há como somar, e o valor que o chamador informou fica.
+	// O vNFTot é a soma do vItem (regra W60-10): sem o vItem em todos os itens, ele não existe.
 	if temVItem {
 		total.VNFTot = tipos.Ptr(vNFTot.ComCasas(2))
 	}

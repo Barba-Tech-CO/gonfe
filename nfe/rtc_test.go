@@ -2,9 +2,11 @@ package nfe_test
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/Barba-Tech-CO/gonfe/chave"
 	"github.com/Barba-Tech-CO/gonfe/internal/certtest"
 	"github.com/Barba-Tech-CO/gonfe/nfe"
 	"github.com/Barba-Tech-CO/gonfe/tipos"
@@ -15,6 +17,12 @@ import (
 // exemplos provam o leiaute; nada aqui é orientação fiscal.
 
 const chaveDaCompra = "43260312345678000195550010000000571102030403"
+
+// chaveDeNFCe é uma chave do modelo 65, que nem a venda nem a antecipação podem referenciar.
+var chaveDeNFCe = func() string {
+	base := strings.Replace(chaveDaCompra[:43], "000195550", "000195650", 1)
+	return base + strconv.Itoa(chave.DigitoVerificador(base))
+}()
 
 // ibscbs é o grupo com IBS da UF de 0,1% e CBS de 0,9% (as alíquotas de teste de 2026) sobre a base.
 func ibscbs(base string) *nfe.IBSCBS {
@@ -239,18 +247,17 @@ func TestCalcularTotaisDaReforma(t *testing.T) {
 	}
 }
 
-// Sem o vItem em todos os itens não há como somar: o vNFTot que o chamador informou fica.
-func TestCalcularTotaisPreservaVNFTotSemVItem(t *testing.T) {
-	umSo := notaExemplo()
-	umSo.InfNFe.Det[0].VItem = tipos.Ptr(tipos.D("25.00"))
-	for nome, n := range map[string]*nfe.NFe{"nenhum item com vItem": notaExemplo(), "só um item com vItem": umSo} {
-		t.Run(nome, func(t *testing.T) {
-			n.InfNFe.Total.VNFTot = tipos.Ptr(tipos.D("99.70"))
-			n.CalcularTotais()
-			if v := n.InfNFe.Total.VNFTot; v == nil || v.String() != "99.70" {
-				t.Errorf("CalcularTotais trocou o vNFTot: %v", v)
-			}
-		})
+// O vNFTot é a soma do vItem (regra W60-10): sem o vItem em todos os itens não há total, nem o de um cálculo anterior.
+func TestCalcularTotaisSemVItemEmTodosOsItens(t *testing.T) {
+	n := notaCompleta()
+	n.CalcularTotais()
+	if v := n.InfNFe.Total.VNFTot; v == nil || v.String() != "99.70" {
+		t.Fatalf("vNFTot %v; queria 99.70", v)
+	}
+	n.InfNFe.Det[1].VItem = nil
+	n.CalcularTotais()
+	if v := n.InfNFe.Total.VNFTot; v != nil {
+		t.Errorf("vNFTot %s com um item sem vItem", v)
 	}
 }
 
@@ -382,6 +389,19 @@ func TestValidarReforma(t *testing.T) {
 		{"local da operação curto", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.CIndOp = "1" }, "ide.cIndOp"},
 		{"ente governamental 9", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.GCompraGov.TpEnteGov = "9" }, "ide.gCompraGov.tpEnteGov"},
 		{"antecipação com chave curta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = "1" }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
+		{"antecipação de NFC-e", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = chaveDeNFCe }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
+		{"antecipação da própria nota", notaCompleta, func(n *nfe.NFe, d *nfe.Det) {
+			d.GPagAntecipado.GRefNFe[0].RefNFe = strings.TrimPrefix(n.InfNFe.Id, "NFe")
+		}, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
+		{"antecipação repetida", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) {
+			d.GPagAntecipado.GRefNFe = append(d.GPagAntecipado.GRefNFe, d.GPagAntecipado.GRefNFe[0])
+		}, "det[1].gPagAntecipado.gRefNFe[1].refNFe"},
+		{"antecipação na NFC-e", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.Mod = nfe.ModeloNFCe }, "det[1].gPagAntecipado"},
+		{"venda que referencia NFC-e", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.DFeReferenciado[0].ChaveAcesso = chaveDeNFCe }, "det[1].DFeReferenciado[0].chaveAcesso"},
+		{"unidade do IS com sete letras", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IS.UTrib = "ABCDEFG" }, "det[1].imposto.IS.uTrib"},
+		{"quantidade do IS zero", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IS.QTrib = tipos.Ptr(tipos.D("0")) }, "det[1].imposto.IS.qTrib"},
+		{"classificação da ZFM 9", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.TpCredPresIBSZFM = "9" }, "det[1].prod.tpCredPresIBSZFM"},
+		{"vNFTot com item sem vItem", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.VItem = nil }, "total.vNFTot"},
 		{"total do IBS adulterado", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.IBSCBSTot.GIBS.VIBS = tipos.D("1") }, "total.IBSCBSTot.gIBS.vIBS"},
 		{"total do Simples ausente", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.IBSCBSTot = nil }, "total.IBSCBSTot"},
 		{"total do IS ausente", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Total.ISTot = nil }, "total.ISTot"},

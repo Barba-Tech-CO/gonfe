@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Barba-Tech-CO/gonfe/chave"
 	"github.com/Barba-Tech-CO/gonfe/tipos"
@@ -111,18 +112,14 @@ func (n *NFe) validarItemRTC(campo string, det *Det) Erros {
 	e = append(e, validarIdentProd(campo+".prod.identProd", &det.Prod)...)
 	e = append(e, umDe(campo+".prod.cAtivSN", det.Prod.CAtivSN,
 		AtivSNRevenda, AtivSNDemaisBens, AtivSNIndustriaZFM, AtivSNDemaisBensZFM, AtivSNOutras)...)
+	e = append(e, umDe(campo+".prod.tpCredPresIBSZFM", det.Prod.TpCredPresIBSZFM, "0", "1", "2", "3", "4")...)
 
 	if det.VItem != nil {
 		e = append(e, faixa(campo+".vItem", *det.VItem, maxValorRTC)...)
 	}
 	e = append(e, n.validarDFeReferenciado(campo, det)...)
-	if p := det.GPagAntecipado; p != nil {
-		if len(p.GRefNFe) == 0 || len(p.GRefNFe) > MaxPagAntecipado {
-			e = append(e, erro(campo+".gPagAntecipado.gRefNFe", "%d notas; o leiaute aceita de 1 a %d", len(p.GRefNFe), MaxPagAntecipado))
-		}
-		for i, ref := range p.GRefNFe {
-			e = append(e, chaveValida(fmt.Sprintf("%s.gPagAntecipado.gRefNFe[%d].refNFe", campo, i), ref.RefNFe)...)
-		}
+	if det.GPagAntecipado != nil {
+		e = append(e, n.validarPagAntecipado(campo+".gPagAntecipado", det.GPagAntecipado)...)
 	}
 	e = append(e, validarIS(campo+".imposto.IS", det.Imposto.IS)...)
 	if det.Imposto.IBSCBS != nil {
@@ -136,6 +133,7 @@ func (n *NFe) validarItemRTC(campo string, det *Det) Erros {
 func (n *NFe) validarDFeReferenciado(campo string, det *Det) Erros {
 	var e Erros
 	ide := &n.InfNFe.Ide
+	vendaComum := ide.TpNF == Saida && ide.FinNFe != FinalidadeComplementar && ide.FinNFe != FinalidadeDevolucao
 	if len(det.DFeReferenciado) > 0 && (ide.Mod == ModeloNFCe || ide.TpImp == SimplificadoTipo2) {
 		e = append(e, erro(campo+".DFeReferenciado", "a NFC-e e a NF-e com DANFE Simplificado Tipo 2 não referenciam documento (rejeição 708)"))
 	}
@@ -154,14 +152,61 @@ func (n *NFe) validarDFeReferenciado(campo string, det *Det) Erros {
 		if ref.NItem < 0 || ref.NItem > 990 {
 			e = append(e, erro(sub+".nItem", "item %d; o leiaute aceita de 1 a 990", ref.NItem))
 		}
-		if ref.ChaveAcesso != "" && ref.ChaveAcesso == strings.TrimPrefix(n.InfNFe.Id, "NFe") {
+		if n.ehAPropriaChave(ref.ChaveAcesso) {
 			e = append(e, erro(sub+".chaveAcesso", "a chave é a da própria nota (rejeição 1328)"))
+		}
+		if m := modeloDaChave(ref.ChaveAcesso); vendaComum && (m == 65 || m == 59) {
+			e = append(e, erro(sub+".chaveAcesso", "a saída não referencia NFC-e nem CF-e, a não ser na nota complementar e na devolução (rejeição 679)"))
 		}
 		if ref.IndRefPerda != "" {
 			e = append(e, erro(sub+".indRefPerda", "o campo é da nota de débito de perda em estoque (rejeição 1331)"))
 		}
 	}
 	return e
+}
+
+// validarPagAntecipado confere as notas de antecipação de pagamento do item (regras VD01-10 e VD03-05 a VD03-30).
+func (n *NFe) validarPagAntecipado(campo string, p *PagAntecipado) Erros {
+	var e Erros
+	if n.InfNFe.Ide.Mod == ModeloNFCe {
+		e = append(e, erro(campo, "não vale na NFC-e (rejeição 1146)"))
+	}
+	if len(p.GRefNFe) == 0 || len(p.GRefNFe) > MaxPagAntecipado {
+		e = append(e, erro(campo+".gRefNFe", "%d notas; o leiaute aceita de 1 a %d", len(p.GRefNFe), MaxPagAntecipado))
+	}
+	vistas := map[string]bool{}
+	for i, ref := range p.GRefNFe {
+		sub := fmt.Sprintf("%s.gRefNFe[%d].refNFe", campo, i)
+		if inv := chaveValida(sub, ref.RefNFe); inv != nil {
+			e = append(e, inv...)
+			continue
+		}
+		if modeloDaChave(ref.RefNFe) != 55 {
+			e = append(e, erro(sub, "a nota de antecipação é do modelo 55 (rejeição 1341)"))
+		}
+		if n.ehAPropriaChave(ref.RefNFe) {
+			e = append(e, erro(sub, "a chave é a da própria nota (rejeição 1342)"))
+		}
+		ch := chave.Limpar(ref.RefNFe)
+		if vistas[ch] {
+			e = append(e, erro(sub, "a chave se repete no item (rejeição 1339)"))
+		}
+		vistas[ch] = true
+	}
+	return e
+}
+
+func (n *NFe) ehAPropriaChave(ch string) bool {
+	return ch != "" && chave.Limpar(ch) == strings.TrimPrefix(n.InfNFe.Id, "NFe")
+}
+
+// modeloDaChave é o modelo do documento da chave, ou zero quando a chave é inválida.
+func modeloDaChave(ch string) int {
+	c, err := chave.Parse(ch)
+	if err != nil {
+		return 0
+	}
+	return c.Modelo
 }
 
 // validarBemUsado confere o bem móvel usado: I17c-10, VC02-10, UB16a-10 a UB16c-10 e UB122-40 da NT 2025.002, e a
@@ -288,6 +333,12 @@ func validarIS(campo string, g *IS) Erros {
 	}
 	if (g.UTrib == "") != (g.QTrib == nil) {
 		e = append(e, erro(campo, "uTrib e qTrib vão juntos"))
+	}
+	if utf8.RuneCountInString(g.UTrib) > 6 {
+		e = append(e, erro(campo+".uTrib", "%q; o leiaute aceita até seis caracteres", g.UTrib))
+	}
+	if g.QTrib != nil && g.QTrib.EhZero() {
+		e = append(e, erro(campo+".qTrib", "a quantidade precisa ser maior que zero"))
 	}
 	for _, c := range []struct {
 		nome   string
@@ -515,7 +566,9 @@ func validarTotaisRTC(informado, calculado *Total) Erros {
 	if presente("total.ISTot", informado.ISTot != nil, calculado.ISTot != nil) {
 		conferir("total.ISTot.vIS", informado.ISTot.VIS, calculado.ISTot.VIS)
 	}
-	if informado.VNFTot != nil && calculado.VNFTot != nil {
+	if informado.VNFTot != nil && calculado.VNFTot == nil {
+		e = append(e, erro("total.vNFTot", "o total é a soma do vItem, e nem todo item o tem (rejeição 1094)"))
+	} else if informado.VNFTot != nil {
 		conferir("total.vNFTot", *informado.VNFTot, *calculado.VNFTot)
 	}
 
