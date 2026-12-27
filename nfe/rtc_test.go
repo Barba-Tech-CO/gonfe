@@ -249,6 +249,38 @@ func TestCalcularTotaisDaReforma(t *testing.T) {
 	}
 }
 
+// Notas que o Validar aceita nas pontas da conta do IBS e da CBS.
+func TestValidarContaNoLimite(t *testing.T) {
+	for nome, muda := range map[string]func(n *nfe.NFe, g *nfe.GIBSCBS){
+		"base com seis casas": func(_ *nfe.NFe, g *nfe.GIBSCBS) { g.VBC = tipos.D("25.000000") },
+		// 732,1125 x (1 - 0,403318) x (1 - 0,790429) dá 91,54864...: só uma conta sem arredondar no meio chega a 91,5486.
+		"duas reduções na alíquota": func(n *nfe.NFe, g *nfe.GIBSCBS) {
+			n.InfNFe.Ide.GCompraGov.PRedutor = tipos.D("79.0429")
+			g.GIBSUF = nfe.IBSUF{PIBSUF: tipos.D("732.1125"), VIBSUF: tipos.D("21.97"),
+				GRed: &nfe.Reducao{PRedAliq: tipos.D("40.3318"), PAliqEfet: tipos.D("91.5486")}}
+			g.GIBSMun, g.GCBS = nfe.IBSMun{}, nfe.CBS{}
+			g.VIBS = tipos.D("21.97")
+		},
+		// O diferimento incide sobre a base cheia (UB23-10), e o valor não desce de zero.
+		"diferimento total com a base reduzida": func(_ *nfe.NFe, g *nfe.GIBSCBS) {
+			g.GIBSUF.GDif = &nfe.Diferimento{PDif: tipos.D("100"), VDif: tipos.D("2.50")}
+			g.GIBSUF.VIBSUF, g.VIBS = tipos.D("0"), g.GIBSMun.VIBSMun
+		},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			n := notaCompleta()
+			if err := n.Preparar(); err != nil {
+				t.Fatal(err)
+			}
+			muda(n, n.InfNFe.Det[0].Imposto.IBSCBS.GIBSCBS)
+			n.CalcularTotais()
+			if err := n.Validar(); err != nil {
+				t.Errorf("Validar recusou: %v", err)
+			}
+		})
+	}
+}
+
 // O vNFTot é a soma do vItem (regra W60-10): sem o vItem em todos os itens não há total, nem o de um cálculo anterior.
 func TestCalcularTotaisSemVItemEmTodosOsItens(t *testing.T) {
 	n := notaCompleta()
@@ -410,6 +442,13 @@ func TestValidarReforma(t *testing.T) {
 			d.Imposto.IBSCBS.GIBSCBS.VBC = tipos.D("9999999999999.99")
 			d.Imposto.IBSCBS.GIBSCBS.GCBS.GRed.PAliqEfet, d.Imposto.IBSCBS.GIBSCBS.GCBS.GDif.PDif = tipos.D("999.9999"), tipos.D("999.9999")
 		}, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.vCBS"},
+		{"base que estoura a conta", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.VBC = tipos.D("92233720368547758.07") }, "det[1].imposto.IBSCBS.gIBSCBS.vBC"},
+		{"redução negativa que estoura a conta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) {
+			d.Imposto.IBSCBS.GIBSCBS.GRedBC.VRedBCIBS = tipos.Ptr(tipos.D("-9223372036854775807"))
+		}, "det[1].imposto.IBSCBS.gIBSCBS.gRedBC.vRedBCIBS"},
+		{"redução que estoura a conta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) {
+			d.Imposto.IBSCBS.GIBSCBS.GRedBC.VRedBCCBS = tipos.Ptr(tipos.D("9223372036854775807"))
+		}, "det[1].imposto.IBSCBS.gIBSCBS.gRedBC.vRedBCCBS"},
 		{"antecipação com chave curta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = "1" }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
 		{"antecipação de NFC-e", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = chaveDeNFCe }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
 		{"antecipação da própria nota", notaCompleta, func(n *nfe.NFe, d *nfe.Det) {

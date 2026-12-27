@@ -400,9 +400,9 @@ func (n *NFe) validarIBSCBS(campo string, g *IBSCBS) Erros {
 		e = append(e, validarCredPres(sub+".gCBSCredPres", c.GCBSCredPres)...)
 	}
 	if t := g.GIBSCBS; t != nil {
-		e = append(e, coerenciaGIBSCBS(campo+".gIBSCBS", t, creditoAbatido(g.GCredPresOper))...)
+		e = append(e, codigosGIBSCBS(campo+".gIBSCBS", t)...)
 		if len(foraDaFaixa) == 0 { // um valor fora da faixa não entra em conta
-			e = append(e, n.calculoGIBSCBS(campo+".gIBSCBS", t)...)
+			e = append(e, n.calculoGIBSCBS(campo+".gIBSCBS", t, creditoAbatido(g.GCredPresOper))...)
 		}
 	}
 	return e
@@ -420,12 +420,8 @@ func creditoAbatido(c *CredPresOper) tipos.Decimal {
 	return tipos.NovoDecimal(0, 2)
 }
 
-func coerenciaGIBSCBS(campo string, t *GIBSCBS, credito tipos.Decimal) Erros {
+func codigosGIBSCBS(campo string, t *GIBSCBS) Erros {
 	var e Erros
-	esperado := t.GIBSUF.VIBSUF.Somar(t.GIBSMun.VIBSMun).Subtrair(credito)
-	if esperado.Subtrair(t.VIBS).Abs().Comparar(ToleranciaCentavos) > 0 {
-		e = append(e, erro(campo+".vIBS", "o vIBS é %s, mas o IBS da UF e do município, menos o crédito presumido que se abate, dá %s", t.VIBS, esperado))
-	}
 	e = append(e, umDe(campo+".gCBS.indTransicao408", t.GCBS.IndTransicao408, "1")...)
 	if z := t.GCBS.GALCZFMCBS; z != nil {
 		if z.TpALCZFMCBS == "" {
@@ -454,8 +450,13 @@ type tributo struct {
 }
 
 // calculoGIBSCBS refaz a conta do IBS da UF, do IBS do município e da CBS com os valores que o chamador informou.
-func (n *NFe) calculoGIBSCBS(campo string, t *GIBSCBS) Erros {
+// Os valores já passaram pela faixa do leiaute, e a conta é feita com as casas que o XML leva.
+func (n *NFe) calculoGIBSCBS(campo string, t *GIBSCBS, credito tipos.Decimal) Erros {
 	var e Erros
+	vIBS := t.GIBSUF.VIBSUF.ComCasas(2).Somar(t.GIBSMun.VIBSMun.ComCasas(2)).Subtrair(credito.ComCasas(2))
+	if vIBS.Subtrair(t.VIBS.ComCasas(2)).Abs().Comparar(ToleranciaCentavos) > 0 {
+		e = append(e, erro(campo+".vIBS", "o vIBS é %s, mas o IBS da UF e do município, menos o crédito presumido que se abate, dá %s", t.VIBS, vIBS))
+	}
 	redBC := t.GRedBC
 	if redBC == nil {
 		redBC = &RedBC{}
@@ -487,34 +488,41 @@ func (n *NFe) calculoGIBSCBS(campo string, t *GIBSCBS) Erros {
 func (n *NFe) calculoDoTributo(vBC tipos.Decimal, p tributo) Erros {
 	var e Erros
 	conferir := func(nome string, informado, calculado tipos.Decimal) {
-		if informado.Subtrair(calculado).Abs().Comparar(ToleranciaCentavos) > 0 {
+		if informado.ComCasas(2).Subtrair(calculado).Abs().Comparar(ToleranciaCentavos) > 0 {
 			e = append(e, erro(p.campo+"."+nome, "valor informado %s; a base e a alíquota do item dão %s", informado, calculado))
 		}
 	}
 	cem := tipos.D("100")
 	aliquota := p.aliquota
 	if p.red != nil {
-		aliquota = aliquota.Percentual(cem.Subtrair(p.red.PRedAliq), 8)
+		fator := cem.Subtrair(p.red.PRedAliq.ComCasas(4)) // o que sobra da alíquota, em %
 		if g := n.InfNFe.Ide.GCompraGov; g != nil && faixa("", g.PRedutor, maxAliquotaRTC) == nil {
-			aliquota = aliquota.Percentual(cem.Subtrair(g.PRedutor), 8)
+			fator = fator.Multiplicar(cem.Subtrair(g.PRedutor.ComCasas(4))) // oito casas, em % de %
+		} else {
+			fator = fator.Multiplicar(cem)
 		}
-		aliquota = aliquota.ComCasas(4)
+		// A alíquota dividida por 10000 desfaz os dois percentuais, e a única conta que arredonda é a última.
+		aliquota = tipos.NovoDecimal(aliquota.ComCasas(4).NaoEscalado(), 8).MultiplicarCom(fator, 4)
 		if !p.red.PAliqEfet.Igual(aliquota) {
 			e = append(e, erro(p.campo+".gRed.pAliqEfet", "alíquota efetiva %s; a %s com as reduções dá %s", p.red.PAliqEfet, p.nomeAliquota, aliquota))
 		}
 		aliquota = p.red.PAliqEfet
 	}
-	esperado := vBC.Subtrair(valor(p.reducaoBase)).Percentual(aliquota, 2)
+	vBC = vBC.ComCasas(2)
+	esperado := vBC.Subtrair(valor(p.reducaoBase).ComCasas(2)).Percentual(aliquota, 2)
 	cheio := vBC.Percentual(aliquota, 4)
 	if p.dif != nil {
 		conferir("gDif.vDif", p.dif.VDif, cheio.Percentual(p.dif.PDif, 2))
-		esperado = esperado.Subtrair(p.dif.VDif)
+		esperado = esperado.Subtrair(p.dif.VDif.ComCasas(2))
 	}
 	if p.dev != nil {
 		if p.dev.PDevTrib != nil {
 			conferir("gDevTrib.vDevTrib", p.dev.VDevTrib, cheio.Percentual(*p.dev.PDevTrib, 2))
 		}
-		esperado = esperado.Subtrair(p.dev.VDevTrib)
+		esperado = esperado.Subtrair(p.dev.VDevTrib.ComCasas(2))
+	}
+	if esperado.Negativo() { // diferimento da base cheia sobre a base reduzida; o leiaute não tem valor negativo
+		esperado = tipos.NovoDecimal(0, 2)
 	}
 	conferir(p.nomeValor, p.valor, esperado)
 	return e
@@ -556,6 +564,10 @@ func faixasIBSCBS(campo string, g *IBSCBS) Erros {
 	}
 	if t := g.GIBSCBS; t != nil {
 		vl("gIBSCBS.vBC", t.VBC)
+		if r := t.GRedBC; r != nil {
+			vl("gIBSCBS.gRedBC.vRedBCIBS", valor(r.VRedBCIBS))
+			vl("gIBSCBS.gRedBC.vRedBCCBS", valor(r.VRedBCCBS))
+		}
 		al("gIBSCBS.gIBSUF.pIBSUF", t.GIBSUF.PIBSUF)
 		subgrupos("gIBSCBS.gIBSUF", t.GIBSUF.GDif, t.GIBSUF.GDevTrib, t.GIBSUF.GRed)
 		vl("gIBSCBS.gIBSUF.vIBSUF", t.GIBSUF.VIBSUF)
