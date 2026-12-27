@@ -179,8 +179,19 @@ det.Imposto.IBSCBS = &nfe.IBSCBS{
 }
 ```
 
-Na compra com o crédito presumido 04, preencha também `Prod.IdentProd`, com o
-RENAVAM. Bem usado não vale na NFC-e.
+O CST e o `cClassTrib` do carro usado, pela tabela oficial (IT 2025.002 v1.80):
+
+| Nota | CST | `cClassTrib` |
+| --- | --- | --- |
+| Compra de pessoa física para revenda, regime regular (LC 214/2025, art. 171) | 410 | 410017 |
+| Venda | 000 | 000001, o código geral: a tabela não tem um próprio para a revenda |
+
+O art. 171 só dá o crédito presumido a quem está no regime regular. A tabela não
+diz o código da compra feita por loja do Simples.
+
+O crédito presumido 04 exige `Prod.IdentProd` com o RENAVAM e a declaração
+`XDecPag`. Na venda, o `VIBS` do item já vem com esse crédito abatido. Bem usado
+não vale na NFC-e.
 
 ## Cálculo de totais
 

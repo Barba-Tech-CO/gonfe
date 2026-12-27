@@ -180,8 +180,20 @@ det.Imposto.IBSCBS = &nfe.IBSCBS{
 }
 ```
 
-When buying with presumed credit 04, also fill `Prod.IdentProd` with the
-RENAVAM. Used goods are not allowed on NFC-e.
+The CST and `cClassTrib` of a used car, from the official table (IT 2025.002
+v1.80):
+
+| Invoice | CST | `cClassTrib` |
+| --- | --- | --- |
+| Purchase from an individual for resale, regular regime (LC 214/2025, art. 171) | 410 | 410017 |
+| Sale | 000 | 000001, the general code: the table has none specific to the resale |
+
+Art. 171 grants the presumed credit only to the regular regime. The table does
+not state the code for a purchase made by a Simples dealer.
+
+Presumed credit 04 requires `Prod.IdentProd` with the RENAVAM and the `XDecPag`
+declaration. On the sale, the item's `VIBS` already has that credit deducted.
+Used goods are not allowed on NFC-e.
 
 ## Computing totals
 
