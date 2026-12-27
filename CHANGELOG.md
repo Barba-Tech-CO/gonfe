@@ -28,6 +28,11 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Com o `VNFTot` informado, `Validar` compara os pagamentos com ele, e não com
   o `VNF` (regras YA03-10 e YA03-20).
 
+### Corrigido
+
+- `tipos.Decimal.Comparar` não entra mais em pânico quando a escala de um lado
+  não cabe em int64 no outro.
+
 ### Falta
 
 - Tributação monofásica de combustíveis, notas de débito e de crédito, os

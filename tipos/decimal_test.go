@@ -140,6 +140,17 @@ func TestAritmetica(t *testing.T) {
 	}
 }
 
+// A escala maior de um lado não derruba a comparação: o int64 não comporta 9999999999999.99 com seis casas.
+func TestCompararNaoEstoura(t *testing.T) {
+	maximo := tipos.D("9999999999999.99")
+	if tipos.D("25.000000").Comparar(maximo) != -1 || maximo.Comparar(tipos.D("25.000000")) != 1 {
+		t.Error("25.000000 deveria ser menor que 9999999999999.99")
+	}
+	if tipos.D("-9223372036854775807").Comparar(tipos.D("0.0001")) != -1 {
+		t.Error("o menor int64 deveria ser menor que 0.0001")
+	}
+}
+
 func TestPercentualCalculaTributo(t *testing.T) {
 	casos := []struct {
 		base, aliquota, esperado string
