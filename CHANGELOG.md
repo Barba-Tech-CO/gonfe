@@ -29,6 +29,10 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Tributação monofásica de combustíveis, notas de débito e de crédito, os
   valores novos no DANFE e uma nota autorizada em homologação.
+- A conferência do `Det.VItem` contra a soma do item (regra VB01-10), que a NT
+  marca como implementação futura.
+- A NT 2025.002 v1.60 torna o `vBCIBSCBS` do total facultativo, mas o esquema
+  010i v1.02 ainda o exige: a biblioteca sempre o escreve.
 
 ## [1.8.0] — 2026-11-14
 

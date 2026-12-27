@@ -157,8 +157,12 @@ define o grupo (NT 2026.005):
 | Regime normal (CRT 3) | `GIBSCBS` | vazio |
 | Simples (CRT 1), recolhendo pelo Simples | `GTribSN`, com `Prod.CAtivSN` | vazio |
 | Simples com excesso de sublimite (CRT 2), sem o regime regular | `GIBSCBS` (IBS) e `GTribSN` (CBS), com `Prod.CAtivSN` | vazio |
-| Simples (CRT 1 ou 2) com o regime regular | `GIBSCBS` | `SimplesComRegimeRegular` |
+| Simples (CRT 1 ou 2) com o regime regular | `GIBSCBS`, com `Prod.CAtivSN` | `SimplesComRegimeRegular` |
 | MEI (CRT 4) | nenhum | vazio |
+
+Com o grupo do IBS e da CBS, o Simples e quem tem opção pendente por ele
+informam `Prod.CAtivSN` em cada item. A tabela vale para o fornecimento: na
+devolução (`FinalidadeDevolucao`), o grupo repete o da nota do fornecedor.
 
 A biblioteca não calcula o tributo nem escolhe o CST e o `cClassTrib`: informe-os.
 

@@ -157,8 +157,12 @@ regime decides the group (Technical Note 2026.005):
 | Regular regime (CRT 3) | `GIBSCBS` | empty |
 | Simples (CRT 1), paying through Simples | `GTribSN`, with `Prod.CAtivSN` | empty |
 | Simples above the sub-limit (CRT 2), outside the regular regime | `GIBSCBS` (IBS) and `GTribSN` (CBS), with `Prod.CAtivSN` | empty |
-| Simples (CRT 1 or 2) under the regular regime | `GIBSCBS` | `SimplesComRegimeRegular` |
+| Simples (CRT 1 or 2) under the regular regime | `GIBSCBS`, with `Prod.CAtivSN` | `SimplesComRegimeRegular` |
 | MEI (CRT 4) | none | empty |
+
+With the IBS and CBS group, Simples taxpayers and those with a pending option for
+it fill in `Prod.CAtivSN` on every item. The table is for supplies: on a return
+(`FinalidadeDevolucao`), the group mirrors the supplier's invoice.
 
 The library neither computes the tax nor picks the CST and `cClassTrib`: supply
 them.
