@@ -150,7 +150,7 @@ type GIBSCBS struct {
 	GRedBC  *RedBC `xml:"gRedBC,omitempty"`
 	GIBSUF  IBSUF  `xml:"gIBSUF"`
 	GIBSMun IBSMun `xml:"gIBSMun"`
-	// VIBS é a soma do IBS da UF e do município.
+	// VIBS é a soma do IBS da UF e do município, menos o crédito presumido que se abate (códigos 04, 07 e 11).
 	VIBS tipos.Decimal `xml:"vIBS" dec:"2"`
 	GCBS CBS           `xml:"gCBS"`
 	// GTribRegular é a tributação regular, quando a operação tem tratamento diferenciado.

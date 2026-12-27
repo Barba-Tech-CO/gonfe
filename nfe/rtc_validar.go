@@ -171,6 +171,9 @@ func (n *NFe) validarBemUsado(campo string, det *Det) Erros {
 		if det.Prod.IdentProd == nil || det.Prod.IdentProd.TpIdentProd == "" {
 			e = append(e, erro(campo+".prod.identProd.tpIdentProd", "o crédito presumido 04 exige a identificação do produto"))
 		}
+		if c.XDecPag == "" {
+			e = append(e, erro(campo+".imposto.IBSCBS.gCredPresOper.xDecPag", "o crédito presumido 04 exige a declaração de pagamento (rejeição 1325)"))
+		}
 	}
 	if g.GIBSCBS == nil {
 		return e
@@ -278,7 +281,7 @@ func validarIS(campo string, g *IS) Erros {
 }
 
 // validarIBSCBS confere o grupo contra o esquema e a coerência dos valores: o vIBS é a soma do IBS da UF e do
-// município.
+// município, menos o crédito presumido que se abate.
 func validarIBSCBS(campo string, g *IBSCBS) Erros {
 	var e Erros
 	e = append(e, noPadrao(campo+".CST", g.CST, padraoCST, "três dígitos")...)
@@ -323,16 +326,28 @@ func validarIBSCBS(campo string, g *IBSCBS) Erros {
 		e = append(e, validarCredPres(sub+".gCBSCredPres", c.GCBSCredPres)...)
 	}
 	if t := g.GIBSCBS; t != nil {
-		e = append(e, coerenciaGIBSCBS(campo+".gIBSCBS", t)...)
+		e = append(e, coerenciaGIBSCBS(campo+".gIBSCBS", t, creditoAbatido(g.GCredPresOper))...)
 	}
 	return e
 }
 
-func coerenciaGIBSCBS(campo string, t *GIBSCBS) Erros {
+// creditoAbatido é o crédito presumido de IBS que o vIBS do item abate (regra UB54a-10): só o dos códigos com
+// indDeduzCredPres 1 na tabela do IT 2025.002.
+func creditoAbatido(c *CredPresOper) tipos.Decimal {
+	if c != nil && c.GIBSCredPres != nil {
+		switch c.CCredPres {
+		case CredPresBemMovelUsado, "07", "11":
+			return valor(c.GIBSCredPres.VCredPres)
+		}
+	}
+	return tipos.NovoDecimal(0, 2)
+}
+
+func coerenciaGIBSCBS(campo string, t *GIBSCBS, credito tipos.Decimal) Erros {
 	var e Erros
-	soma := t.GIBSUF.VIBSUF.Somar(t.GIBSMun.VIBSMun)
-	if soma.Subtrair(t.VIBS).Abs().Comparar(ToleranciaCentavos) > 0 {
-		e = append(e, erro(campo+".vIBS", "o vIBS é %s, mas o IBS da UF e do município somam %s", t.VIBS, soma))
+	esperado := t.GIBSUF.VIBSUF.Somar(t.GIBSMun.VIBSMun).Subtrair(credito)
+	if esperado.Subtrair(t.VIBS).Abs().Comparar(ToleranciaCentavos) > 0 {
+		e = append(e, erro(campo+".vIBS", "o vIBS é %s, mas o IBS da UF e do município, menos o crédito presumido que se abate, dá %s", t.VIBS, esperado))
 	}
 	e = append(e, umDe(campo+".gCBS.indTransicao408", t.GCBS.IndTransicao408, "1")...)
 	if z := t.GCBS.GALCZFMCBS; z != nil {
