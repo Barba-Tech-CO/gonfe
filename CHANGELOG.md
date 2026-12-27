@@ -11,7 +11,8 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
   `Imposto.IBSCBS` e `Imposto.IS` por item, com redução de base, diferimento,
   devolução, tributação regular, compra governamental, Simples Nacional
   (`GTribSN`), estorno e crédito presumido; os totais `ISTot`, `IBSCBSTot` e
-  `VNFTot`, somados por `CalcularTotais`.
+  `VNFTot`, somados por `CalcularTotais`. O `VNFTot` só existe quando todos os
+  itens têm o `VItem`.
 - Bem móvel usado: `Prod.IndBemMovelUsado`, `Prod.IdentProd` (RENAVAM, IMEI,
   número de série) e `Det.DFeReferenciado`, que aponta a nota da compra.
 - `Emit.TpRegimeIBSCBS`, `Emit.ISUFEmit`, `Prod.CAtivSN`,

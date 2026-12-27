@@ -18,8 +18,8 @@ type Det struct {
 	// VItem é o valor total do item (regra VB01-10 da NT 2025.002). Informe-o em todos os itens para que
 	// [NFe.CalcularTotais] some o vNFTot.
 	VItem *tipos.Decimal `xml:"vItem,omitempty" dec:"2"`
-	// DFeReferenciado são os documentos que o item referencia, até 99. A venda de bem móvel usado aponta aqui a nota
-	// da compra.
+	// DFeReferenciado são os documentos que o item referencia; o Validar aceita um. A venda de bem móvel usado aponta
+	// aqui a nota da compra.
 	DFeReferenciado []DFeReferenciado `xml:"DFeReferenciado,omitempty"`
 	// GPagAntecipado são as notas de antecipação de pagamento que o item abate.
 	GPagAntecipado *PagAntecipado `xml:"gPagAntecipado,omitempty"`
