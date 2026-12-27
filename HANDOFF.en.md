@@ -100,26 +100,20 @@ Do not repeat these.
 Each item states why it matters, where to change things, and how you know you
 are done.
 
-### 1. Tax reform — IBS, CBS and the Selective Tax
+### 1. Tax reform — what NF-e still lacks
 
-**Priority: critical, ahead of everything else.** There is not a single
-occurrence of IBS or CBS in the code. Technical Note 2025.002 added the `IBSCBS`
-group to the NF-e layout, and 2026 is the transition year.
+**Priority: critical.** The IBS, CBS and Selective Tax groups exist
+(`nfe/rtc.go`, `nfe/rtc_totais.go`, `nfe/rtc_validar.go`) and pass the official
+schema 010i v1.02. The layout is still `"4.00"`. What is missing:
 
-**Before writing any code, confirm the current state.** This handoff was written
-by someone whose knowledge runs to May 2026 and who does not know the current
-mandatory-adoption schedule. Start from the Technical Note in force on the NF-e
-portal and from the layout version your state is demanding — it may already be
-4.01.
+- having an invoice with the new groups authorised in homologation;
+- printing the values on the DANFE (`danfe/nfe.go` and `danfe/nfce.go`), after
+  checking what the official DANFE rules require;
+- single-phase fuel taxation (`gIBSCBSMono` and ICMS 02, 15, 53 and 61);
+- debit and credit notes (`finNFe` 5 and 6).
 
-Where it touches:
-
-- `nfe/imposto.go` — new per-item groups, following the ICMS group pattern.
-- `nfe/modelo.go` — new totals in the `total` group.
-- `nfe/documento.go` — `CalcularTotais` must add up the new taxes.
-- `nfe/validar.go` — coherence rules.
-- `danfe/nfe.go` and `danfe/nfce.go` — there are new fields to print.
-- `gonfe.go` — `VersaoLeiaute` stops being `"4.00"`.
+The full list of what the model lacks, with reasons, is in
+`internal/archtest/schema_model_test.go`.
 
 Done when: an invoice carrying the new groups is accepted in homologation in
 your state, and the DANFE shows the values.

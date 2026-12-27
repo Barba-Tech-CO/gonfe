@@ -9,6 +9,7 @@
 package tipos
 
 import (
+	"cmp"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -305,15 +306,13 @@ func dividirArredondando(n, div *big.Int) *big.Int {
 // pelo valor numérico, ignorando diferenças de escala: "1.0" e "1.00" são
 // iguais.
 func (d Decimal) Comparar(o Decimal) int {
-	x, y, _ := alinhar(d, o)
-	switch {
-	case x < y:
-		return -1
-	case x > y:
-		return 1
-	default:
-		return 0
+	if d.casas == o.casas {
+		return cmp.Compare(d.naoEscalado, o.naoEscalado)
 	}
+	// Com escalas diferentes, alinhar pode não caber em int64.
+	casas := int(max(d.casas, o.casas))
+	x := reescalarBig(big.NewInt(d.naoEscalado), int(d.casas), casas)
+	return x.Cmp(reescalarBig(big.NewInt(o.naoEscalado), int(o.casas), casas))
 }
 
 // Igual informa se d e o representam o mesmo valor numérico, ignorando a

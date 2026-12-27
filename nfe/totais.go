@@ -220,6 +220,8 @@ func (n *NFe) CalcularTotais() {
 			iss.DCompet = tipos.DeTempo(n.InfNFe.Ide.DhEmi.Time)
 		}
 	}
+
+	n.calcularTotaisRTC()
 }
 
 // zerar recoloca os campos obrigatórios de ICMSTot em zero com duas casas, para

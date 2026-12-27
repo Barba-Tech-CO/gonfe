@@ -23,12 +23,16 @@ type Ide struct {
 	// DhSaiEnt é a data e hora de saída ou entrada da mercadoria. Não se
 	// aplica à NFC-e.
 	DhSaiEnt *tipos.DataHora `xml:"dhSaiEnt,omitempty"`
+	// DPrevEntrega é a data prevista da entrega.
+	DPrevEntrega *tipos.Data `xml:"dPrevEntrega,omitempty"`
 	// TpNF indica entrada ou saída.
 	TpNF TipoOperacao `xml:"tpNF"`
 	// IdDest é o alcance geográfico da operação.
 	IdDest DestinoOperacao `xml:"idDest"`
 	// CMunFG é o código do IBGE do município de ocorrência do fato gerador.
 	CMunFG int `xml:"cMunFG"`
+	// CMunFGIBS é o código do IBGE do município do fato gerador do IBS e da CBS.
+	CMunFGIBS int `xml:"cMunFGIBS,omitempty"`
 	// TpImp é o formato de impressão do documento auxiliar.
 	TpImp FormatoImpressao `xml:"tpImp"`
 	// TpEmis é a forma de emissão, normal ou em contingência.
@@ -46,6 +50,8 @@ type Ide struct {
 	IndPres Presenca `xml:"indPres"`
 	// IndIntermed informa se houve intermediador na operação.
 	IndIntermed *Intermediador `xml:"indIntermed,omitempty"`
+	// CIndOp é o código indicador do local da operação de fornecimento, seis dígitos.
+	CIndOp string `xml:"cIndOp,omitempty" norm:"num"`
 	// ProcEmi identifica o processo de emissão.
 	ProcEmi ProcessoEmissao `xml:"procEmi"`
 	// VerProc é a versão do aplicativo emissor.
@@ -57,6 +63,8 @@ type Ide struct {
 	XJust string `xml:"xJust,omitempty"`
 	// NFref lista documentos fiscais referenciados por esta nota.
 	NFref []NFref `xml:"NFref,omitempty"`
+	// GCompraGov identifica a compra governamental.
+	GCompraGov *CompraGov `xml:"gCompraGov,omitempty"`
 }
 
 // NFref é o grupo BA: referência a outro documento fiscal. Exatamente um dos

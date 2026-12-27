@@ -88,6 +88,8 @@ const (
 	DANFENFCe FormatoImpressao = "4"
 	// DANFENFCeMensagem é o DANFE da NFC-e em mensagem eletrônica.
 	DANFENFCeMensagem FormatoImpressao = "5"
+	// SimplificadoTipo2 é o DANFE Simplificado Tipo 2 (Ajuste SINIEF 13/26).
+	SimplificadoTipo2 FormatoImpressao = "6"
 )
 
 // TipoEmissao identifica a forma de emissão e entra na chave de acesso.

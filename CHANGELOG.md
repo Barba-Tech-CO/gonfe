@@ -5,6 +5,53 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Adicionado
+
+- Reforma tributária na NF-e e na NFC-e (NT 2025.002 v1.60 e NT 2026.005):
+  `Imposto.IBSCBS` e `Imposto.IS` por item, com redução de base, diferimento,
+  devolução, tributação regular, compra governamental, Simples Nacional
+  (`GTribSN`), estorno e crédito presumido; os totais `ISTot`, `IBSCBSTot` e
+  `VNFTot`, somados por `CalcularTotais`. O `VNFTot` só existe quando todos os
+  itens têm o `VItem`.
+- Bem móvel usado: `Prod.IndBemMovelUsado`, `Prod.IdentProd` (RENAVAM, IMEI,
+  número de série) e `Det.DFeReferenciado`, que aponta a nota da compra.
+- `Emit.TpRegimeIBSCBS`, `Emit.ISUFEmit`, `Prod.CAtivSN`,
+  `Prod.TpCredPresIBSZFM`, `Det.VItem`, `Det.GPagAntecipado`,
+  `Ide.DPrevEntrega`, `Ide.CMunFGIBS`, `Ide.CIndOp` e `Ide.GCompraGov`.
+- `xsd.NFe`: o esquema oficial da NF-e (pacote 010i v1.02) entra nos testes, e
+  o gate `TestModelFollowsTheSchema` passa a cobrir a NF-e.
+- `Validar` refaz a conta do IBS e da CBS de cada item (alíquota efetiva,
+  diferimento, devolução e valor) com a base e as alíquotas informadas.
+
+### Mudança de comportamento
+
+- Com o `VNFTot` informado, `Validar` compara os pagamentos com ele, e não com
+  o `VNF` (regras YA03-10 e YA03-20).
+
+### Corrigido
+
+- `tipos.Decimal.Comparar` não entra mais em pânico quando a escala de um lado
+  não cabe em int64 no outro.
+
+### Falta
+
+- Tributação monofásica de combustíveis, notas de débito e de crédito, os
+  valores novos no DANFE e uma nota autorizada em homologação.
+- A conferência do `Det.VItem` contra a soma do item (regra VB01-10), que a NT
+  marca como implementação futura.
+- O Simples informa o `Prod.CAtivSN` em todo item (NT 2026.005, item 2.2). A NT
+  não tem regra de rejeição para a falta dele, e o `Validar` só o cobra no item
+  que já tem o `Imposto.IBSCBS`.
+- Diferimento perto de 100% com redução de base: a fórmula da NT 2025.002
+  (diferimento sobre a base cheia, UB23-10 e UB35-10) dá valor negativo, que o
+  leiaute não aceita. O `Validar` espera zero nesse caso, e isso não foi
+  confirmado na SEFAZ.
+- `Validar` ainda entra em pânico ao somar ou conferir totais com valores fora do
+  formato do XML (gigantes ou com casas a mais), como já acontecia com os totais
+  do ICMS. Confira o esquema antes, com `xsd.Validar`, em XML de terceiros.
+- A NT 2025.002 v1.60 torna o `vBCIBSCBS` do total facultativo, mas o esquema
+  010i v1.02 ainda o exige: a biblioteca sempre o escreve.
+
 ## [1.8.0] — 2026-11-14
 
 ### Adicionado

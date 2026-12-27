@@ -1,4 +1,5 @@
-// Package xsd valida um documento contra os esquemas oficiais da SEFAZ (CT-e 4.00 e MDF-e 3.00b), embutidos aqui.
+// Package xsd valida um documento contra os esquemas oficiais da SEFAZ (NF-e 4.00, CT-e 4.00 e MDF-e 3.00b), embutidos
+// aqui.
 //
 // É ferramenta de teste, não do caminho de emissão. Go não tem validador de XSD na biblioteca padrão, e o caminho
 // usual (libxml2 por CGO) contraria a convenção do projeto de não usar CGO. Por isso o pacote chama o programa
@@ -20,7 +21,7 @@ import (
 	"strings"
 )
 
-//go:embed esquemas/cte/*.xsd esquemas/mdfe/*.xsd
+//go:embed esquemas/cte/*.xsd esquemas/mdfe/*.xsd esquemas/nfe/*.xsd
 var esquemas embed.FS
 
 // Esquema é o arquivo de esquema, relativo à pasta esquemas.
@@ -29,6 +30,7 @@ type Esquema string
 // Os esquemas de documento e de modal. O infModal do CT-e e do MDF-e é xs:any com processContents="skip": o modal
 // se valida à parte, pelo esquema dele ([ValidarCTe] e [ValidarMDFe] fazem os dois).
 const (
+	NFe                  Esquema = "nfe/nfe_v4.00.xsd" // NF-e e NFC-e (modelos 55 e 65)
 	CTe                  Esquema = "cte/cte_v4.00.xsd"
 	CTeSimp              Esquema = "cte/cteSimp_v4.00.xsd" // CT-e Simplificado (modelo 57, raiz CTeSimp)
 	CTeOS                Esquema = "cte/cteOS_v4.00.xsd"   // CT-e OS (modelo 67)

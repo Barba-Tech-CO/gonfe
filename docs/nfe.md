@@ -147,6 +147,58 @@ imposto.ISSQN = &nfe.ISSQN{
 Itens com ISSQN alimentam o grupo `ISSQNtot` em vez do `vProd` do `ICMSTot`; o
 valor do serviço entra em `vNF` pela parcela `vServ`.
 
+### IBS, CBS e Imposto Seletivo
+
+`Imposto.IBSCBS` e `Imposto.IS` seguem a NT 2025.002. O regime do emitente
+define o grupo (NT 2026.005):
+
+| Emitente | Grupo | `Emit.TpRegimeIBSCBS` |
+| --- | --- | --- |
+| Regime normal (CRT 3) | `GIBSCBS` | vazio |
+| Simples (CRT 1), recolhendo pelo Simples | `GTribSN`, com `Prod.CAtivSN` | vazio |
+| Simples com excesso de sublimite (CRT 2), sem o regime regular | `GIBSCBS` (IBS) e `GTribSN` (CBS), com `Prod.CAtivSN` | vazio |
+| Simples (CRT 1 ou 2) com o regime regular | `GIBSCBS`, com `Prod.CAtivSN` | `SimplesComRegimeRegular` |
+| MEI (CRT 4) | nenhum | vazio |
+
+Com o grupo do IBS e da CBS, o Simples e quem tem opção pendente por ele
+informam `Prod.CAtivSN` em cada item. A tabela vale para o fornecimento: na
+devolução (`FinalidadeDevolucao`), o grupo repete o da nota do fornecedor.
+
+A biblioteca não calcula o tributo nem escolhe o CST e o `cClassTrib`: informe-os.
+O `Validar` refaz a conta com a base e as alíquotas informadas e recusa o valor
+que não bate.
+
+Na venda de um carro usado comprado de pessoa física, o item aponta a nota da
+compra; sem ela a SEFAZ rejeita (1038):
+
+```go
+det.Prod.IndBemMovelUsado = nfe.BemMovelUsado
+det.Prod.CAtivSN = nfe.AtivSNRevenda
+det.VItem = tipos.Ptr(tipos.D("50000.00"))
+det.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 1}}
+det.Imposto.IBSCBS = &nfe.IBSCBS{
+	CST: cst, CClassTrib: classificacao,
+	GTribSN: &nfe.TribSN{
+		GIBSSN: &nfe.IBSSN{PIBSSN: pIBS, VIBSSN: vIBS},
+		GCBSSN: nfe.CBSSN{PCBSSN: pCBS, VCBSSN: vCBS},
+	},
+}
+```
+
+O CST e o `cClassTrib` do carro usado, pela tabela oficial (IT 2025.002 v1.80):
+
+| Nota | CST | `cClassTrib` |
+| --- | --- | --- |
+| Compra de pessoa física para revenda, regime regular (LC 214/2025, art. 171) | 410 | 410017 |
+| Venda | 000 | 000001, o código geral: a tabela não tem um próprio para a revenda |
+
+O art. 171 só dá o crédito presumido a quem está no regime regular. A tabela não
+diz o código da compra feita por loja do Simples.
+
+O crédito presumido 04 exige `Prod.IdentProd` com o RENAVAM e a declaração
+`XDecPag`. Na venda, o `VIBS` do item já vem com esse crédito abatido. Bem usado
+não vale na NFC-e.
+
 ## Cálculo de totais
 
 `CalcularTotais` — chamado automaticamente por `Preparar` — percorre os itens e

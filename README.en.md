@@ -7,7 +7,8 @@
 
 > Fork of [mschunke/gonfe](https://github.com/mschunke/gonfe) (MIT), based on version 1.8.0 published by SISGT Sistemas
 > (`github.com/sisgt-sistemas/gonfe`, also MIT). Maintained by Barba Tech. The module path is
-> `github.com/Barba-Tech-CO/gonfe`. NF-e has no IBS and CBS fields yet.
+> `github.com/Barba-Tech-CO/gonfe`. NF-e now carries the IBS and CBS fields; no invoice
+> using them has been authorised in homologation yet.
 
 A Go library for issuing Brazilian electronic fiscal documents, following the
 standards published by the Receita Federal and the state tax authorities
