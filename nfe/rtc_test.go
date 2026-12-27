@@ -135,7 +135,7 @@ func notaCompleta() *nfe.NFe {
 	a.Prod.IndBemMovelUsado = nfe.BemDeCapitalUsado
 	a.Prod.TpCredPresIBSZFM = "1"
 	a.VItem = tipos.Ptr(tipos.D("25.00"))
-	a.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 2, IndRefPerda: "1"}}
+	a.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 2}}
 	a.GPagAntecipado = &nfe.PagAntecipado{GRefNFe: []nfe.RefPagAntecipado{{RefNFe: chaveDaCompra}}}
 	b.Imposto.IBSCBS = ibscbs("74.70")
 	b.VItem = tipos.Ptr(tipos.D("74.70"))
@@ -241,11 +241,67 @@ func TestCalcularTotaisDaReforma(t *testing.T) {
 
 // Sem o vItem em todos os itens não há como somar: o vNFTot que o chamador informou fica.
 func TestCalcularTotaisPreservaVNFTotSemVItem(t *testing.T) {
+	umSo := notaExemplo()
+	umSo.InfNFe.Det[0].VItem = tipos.Ptr(tipos.D("25.00"))
+	for nome, n := range map[string]*nfe.NFe{"nenhum item com vItem": notaExemplo(), "só um item com vItem": umSo} {
+		t.Run(nome, func(t *testing.T) {
+			n.InfNFe.Total.VNFTot = tipos.Ptr(tipos.D("99.70"))
+			n.CalcularTotais()
+			if v := n.InfNFe.Total.VNFTot; v == nil || v.String() != "99.70" {
+				t.Errorf("CalcularTotais trocou o vNFTot: %v", v)
+			}
+		})
+	}
+}
+
+// Na devolução, o grupo do item é espelho da nota do fornecedor (NT 2026.005, item 2.4): o regime de quem devolve não
+// escolhe o grupo.
+func TestValidarDevolucaoEspelhaANotaDoFornecedor(t *testing.T) {
+	devolucao := func(muda func(n *nfe.NFe, d *nfe.Det)) *nfe.NFe {
+		n := notaExemplo()
+		n.InfNFe.Ide.FinNFe = nfe.FinalidadeDevolucao
+		for i := range n.InfNFe.Det {
+			d := &n.InfNFe.Det[i]
+			d.DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: i + 1}}
+			d.Imposto.IBSCBS = ibscbs("10.00")
+			muda(n, d)
+		}
+		return n
+	}
+	gTribSN := func(d *nfe.Det) {
+		d.Imposto.IBSCBS = &nfe.IBSCBS{CST: "000", CClassTrib: "000001", GTribSN: &nfe.TribSN{
+			GCBSSN: nfe.CBSSN{PCBSSN: tipos.D("0.90"), VCBSSN: tipos.D("0.09")}}}
+	}
+	for nome, n := range map[string]*nfe.NFe{
+		"Simples devolve ao regime normal": devolucao(func(n *nfe.NFe, d *nfe.Det) {
+			n.InfNFe.Emit.CRT, d.Prod.CAtivSN = nfe.SimplesNacional, nfe.AtivSNRevenda
+		}),
+		"MEI devolve ao regime normal":     devolucao(func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.CRT = nfe.MEI }),
+		"regime normal devolve ao Simples": devolucao(func(_ *nfe.NFe, d *nfe.Det) { gTribSN(d) }),
+	} {
+		t.Run(nome, func(t *testing.T) {
+			if err := n.Preparar(); err != nil {
+				t.Fatal(err)
+			}
+			for campo := range camposComErro(t, n.Validar()) {
+				if strings.Contains(campo, "IBSCBS") || strings.Contains(campo, "cAtivSN") {
+					t.Errorf("Validar recusou o espelho em %s", campo)
+				}
+			}
+		})
+	}
+}
+
+// O indRefPerda é da nota de débito de perda em estoque, que o Validar recusa; o XML ainda o leva, na ordem do esquema.
+func TestIndRefPerdaNoXML(t *testing.T) {
 	n := notaExemplo()
-	n.InfNFe.Total.VNFTot = tipos.Ptr(tipos.D("99.70"))
-	n.CalcularTotais()
-	if n.InfNFe.Total.VNFTot == nil {
-		t.Error("CalcularTotais apagou o vNFTot")
+	n.InfNFe.Det[0].DFeReferenciado = []nfe.DFeReferenciado{{ChaveAcesso: chaveDaCompra, NItem: 2, IndRefPerda: "1"}}
+	x, err := n.XML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(x), "<nItem>2</nItem><indRefPerda>1</indRefPerda>") {
+		t.Errorf("indRefPerda fora do lugar: %s", x)
 	}
 }
 
@@ -299,6 +355,19 @@ func TestValidarReforma(t *testing.T) {
 		{"estorno sem referência", compraDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GEstornoCred = &nfe.EstornoCred{} }, "det[1].DFeReferenciado"},
 		{"chave referenciada curta", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.DFeReferenciado[0].ChaveAcesso = "123" }, "det[1].DFeReferenciado[0].chaveAcesso"},
 		{"Simples sem o código de atividade", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.CAtivSN = "" }, "det[1].prod.cAtivSN"},
+		{"Simples no regime regular sem o código de atividade", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) {
+			n.InfNFe.Emit.CRT, n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesNacional, nfe.SimplesComRegimeRegular
+		}, "det[1].prod.cAtivSN"},
+		{"opção pendente sem o código de atividade", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.PendenteSimples }, "det[1].prod.cAtivSN"},
+		{"dois documentos no item", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) {
+			d.DFeReferenciado = append(d.DFeReferenciado, nfe.DFeReferenciado{ChaveAcesso: chaveDaCompra, NItem: 2})
+		}, "det[1].DFeReferenciado"},
+		{"referência na NFC-e", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.Mod = nfe.ModeloNFCe }, "det[1].DFeReferenciado"},
+		{"referência com DANFE simplificado tipo 2", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.TpImp = nfe.SimplificadoTipo2 }, "det[1].DFeReferenciado"},
+		{"referência à própria nota", vendaDeUsado, func(n *nfe.NFe, d *nfe.Det) {
+			d.DFeReferenciado[0].ChaveAcesso = strings.TrimPrefix(n.InfNFe.Id, "NFe")
+		}, "det[1].DFeReferenciado[0].chaveAcesso"},
+		{"perda em estoque fora da nota de débito", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.DFeReferenciado[0].IndRefPerda = "1" }, "det[1].DFeReferenciado[0].indRefPerda"},
 		{"regime normal com código de atividade", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.CAtivSN = nfe.AtivSNRevenda }, "det[1].prod.cAtivSN"},
 		{"Simples com gIBSCBS", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS = ibscbs("50000").GIBSCBS }, "det[1].imposto.IBSCBS.gIBSCBS"},
 		{"regime regular com gTribSN", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesComRegimeRegular }, "det[1].imposto.IBSCBS.gTribSN"},

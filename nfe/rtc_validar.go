@@ -3,15 +3,17 @@ package nfe
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/Barba-Tech-CO/gonfe/chave"
 	"github.com/Barba-Tech-CO/gonfe/tipos"
 )
 
-// Os limites do esquema para os grupos da reforma tributária.
+// Os limites dos grupos da reforma tributária.
 const (
-	// MaxDFeReferenciado é o maxOccurs de DFeReferenciado no item.
-	MaxDFeReferenciado = 99
+	// MaxDFeReferenciado é quantos DFeReferenciado o item leva: o esquema aceita 99, mas mais de um é só da nota de débito
+	// de perda em estoque (regra VC01-60), que o pacote ainda não monta.
+	MaxDFeReferenciado = 1
 	// MaxPagAntecipado é o maxOccurs de gRefNFe no gPagAntecipado do item.
 	MaxPagAntecipado = 99
 )
@@ -113,23 +115,7 @@ func (n *NFe) validarItemRTC(campo string, det *Det) Erros {
 	if det.VItem != nil {
 		e = append(e, faixa(campo+".vItem", *det.VItem, maxValorRTC)...)
 	}
-	if len(det.DFeReferenciado) > 0 && len(n.InfNFe.Ide.NFref) > 0 {
-		e = append(e, erro(campo+".DFeReferenciado", "a nota referencia documento no ide.NFref e no item; use um só (rejeição 1010)"))
-	}
-	if g := det.Imposto.IBSCBS; g != nil && g.GEstornoCred != nil && len(det.DFeReferenciado) == 0 {
-		e = append(e, erro(campo+".DFeReferenciado", "o estorno de crédito referencia o documento de origem (rejeição 1038)"))
-	}
-	if len(det.DFeReferenciado) > MaxDFeReferenciado {
-		e = append(e, erro(campo+".DFeReferenciado", "%d documentos; o leiaute aceita até %d", len(det.DFeReferenciado), MaxDFeReferenciado))
-	}
-	for i, ref := range det.DFeReferenciado {
-		sub := fmt.Sprintf("%s.DFeReferenciado[%d]", campo, i)
-		e = append(e, chaveValida(sub+".chaveAcesso", ref.ChaveAcesso)...)
-		if ref.NItem < 0 || ref.NItem > 990 {
-			e = append(e, erro(sub+".nItem", "item %d; o leiaute aceita de 1 a 990", ref.NItem))
-		}
-		e = append(e, umDe(sub+".indRefPerda", ref.IndRefPerda, "1", "2", "3")...)
-	}
+	e = append(e, n.validarDFeReferenciado(campo, det)...)
 	if p := det.GPagAntecipado; p != nil {
 		if len(p.GRefNFe) == 0 || len(p.GRefNFe) > MaxPagAntecipado {
 			e = append(e, erro(campo+".gPagAntecipado.gRefNFe", "%d notas; o leiaute aceita de 1 a %d", len(p.GRefNFe), MaxPagAntecipado))
@@ -143,6 +129,38 @@ func (n *NFe) validarItemRTC(campo string, det *Det) Erros {
 		e = append(e, validarIBSCBS(campo+".imposto.IBSCBS", det.Imposto.IBSCBS)...)
 	}
 	e = append(e, n.validarRegimeDoItem(campo, det)...)
+	return e
+}
+
+// validarDFeReferenciado confere os documentos que o item aponta (grupo VC da NT 2025.002).
+func (n *NFe) validarDFeReferenciado(campo string, det *Det) Erros {
+	var e Erros
+	ide := &n.InfNFe.Ide
+	if len(det.DFeReferenciado) > 0 && (ide.Mod == ModeloNFCe || ide.TpImp == SimplificadoTipo2) {
+		e = append(e, erro(campo+".DFeReferenciado", "a NFC-e e a NF-e com DANFE Simplificado Tipo 2 não referenciam documento (rejeição 708)"))
+	}
+	if len(det.DFeReferenciado) > 0 && len(ide.NFref) > 0 {
+		e = append(e, erro(campo+".DFeReferenciado", "a nota referencia documento no ide.NFref e no item; use um só (rejeição 1010)"))
+	}
+	if g := det.Imposto.IBSCBS; g != nil && g.GEstornoCred != nil && len(det.DFeReferenciado) == 0 {
+		e = append(e, erro(campo+".DFeReferenciado", "o estorno de crédito referencia o documento de origem (rejeição 1038)"))
+	}
+	if len(det.DFeReferenciado) > MaxDFeReferenciado {
+		e = append(e, erro(campo+".DFeReferenciado", "%d documentos; mais de um só na nota de débito de perda em estoque (rejeição 1326)", len(det.DFeReferenciado)))
+	}
+	for i, ref := range det.DFeReferenciado {
+		sub := fmt.Sprintf("%s.DFeReferenciado[%d]", campo, i)
+		e = append(e, chaveValida(sub+".chaveAcesso", ref.ChaveAcesso)...)
+		if ref.NItem < 0 || ref.NItem > 990 {
+			e = append(e, erro(sub+".nItem", "item %d; o leiaute aceita de 1 a 990", ref.NItem))
+		}
+		if ref.ChaveAcesso != "" && ref.ChaveAcesso == strings.TrimPrefix(n.InfNFe.Id, "NFe") {
+			e = append(e, erro(sub+".chaveAcesso", "a chave é a da própria nota (rejeição 1328)"))
+		}
+		if ref.IndRefPerda != "" {
+			e = append(e, erro(sub+".indRefPerda", "o campo é da nota de débito de perda em estoque (rejeição 1331)"))
+		}
+	}
 	return e
 }
 
@@ -224,11 +242,12 @@ func validarIdentProd(campo string, prod *Prod) Erros {
 	return e
 }
 
-// validarRegimeDoItem confere o grupo do IBS e da CBS contra o regime do emitente (NT 2026.005, item 2.3).
+// validarRegimeDoItem confere o grupo do IBS e da CBS contra o regime do emitente (NT 2026.005, itens 2.2 a 2.4).
 func (n *NFe) validarRegimeDoItem(campo string, det *Det) Erros {
 	var e Erros
 	emit, g := &n.InfNFe.Emit, det.Imposto.IBSCBS
 	regular := emit.TpRegimeIBSCBS == SimplesComRegimeRegular
+	pendente := emit.CRT == RegimeNormal && emit.TpRegimeIBSCBS != ""
 	campoAtiv, campoG := campo+".prod.cAtivSN", campo+".imposto.IBSCBS"
 
 	if det.Prod.CAtivSN != "" && (emit.CRT == MEI || emit.CRT == RegimeNormal && emit.TpRegimeIBSCBS == "") {
@@ -236,6 +255,12 @@ func (n *NFe) validarRegimeDoItem(campo string, det *Det) Erros {
 	}
 	if g == nil {
 		return e
+	}
+	if det.Prod.CAtivSN == "" && (emit.noSimples() || pendente) {
+		e = append(e, erro(campoAtiv, "o Simples Nacional e quem tem opção pendente por ele informam o código de atividade em cada item"))
+	}
+	if n.InfNFe.Ide.FinNFe == FinalidadeDevolucao {
+		return e // o grupo é espelho da nota do fornecedor, e não do regime de quem devolve
 	}
 	switch {
 	case emit.CRT == MEI:
@@ -246,9 +271,6 @@ func (n *NFe) validarRegimeDoItem(campo string, det *Det) Erros {
 		e = append(e, erro(campoG+".gIBSCBS", "o Simples Nacional sem o regime regular informa o gTribSN, não o gIBSCBS"))
 	case emit.CRT == RegimeNormal && emit.TpRegimeIBSCBS == "" && g.GTribSN != nil:
 		e = append(e, erro(campoG+".gTribSN", "o grupo é do Simples Nacional, e o CRT é 3"))
-	}
-	if g.GTribSN != nil && det.Prod.CAtivSN == "" {
-		e = append(e, erro(campoAtiv, "o gTribSN exige o código de atividade do Simples Nacional"))
 	}
 	return e
 }
