@@ -118,17 +118,18 @@ func notaCompleta() *nfe.NFe {
 
 	g := ibscbs("25.00")
 	g.IndDoacao = "1"
-	dif := func() *nfe.Diferimento { return &nfe.Diferimento{PDif: tipos.D("10"), VDif: tipos.D("0.01")} }
-	dev := func() *nfe.DevTributo {
-		return &nfe.DevTributo{PDevTrib: tipos.Ptr(tipos.D("5")), VDevTrib: tipos.D("0.02")}
+	// Alíquotas altas, para que cada parcela apareça nos centavos: base de 24,00 no IBS e de 23,00 na CBS.
+	dif := func(v string) *nfe.Diferimento { return &nfe.Diferimento{PDif: tipos.D("10"), VDif: tipos.D(v)} }
+	red := func(efetiva string) *nfe.Reducao {
+		return &nfe.Reducao{PRedAliq: tipos.D("50"), PAliqEfet: tipos.D(efetiva)}
 	}
-	red := func() *nfe.Reducao { return &nfe.Reducao{PRedAliq: tipos.D("0"), PAliqEfet: tipos.D("0.10")} }
 	t := g.GIBSCBS
 	t.GRedBC = &nfe.RedBC{VRedBCIBS: tipos.Ptr(tipos.D("1.00")), VRedBCCBS: tipos.Ptr(tipos.D("2.00"))}
-	t.GIBSUF.GDif, t.GIBSUF.GDevTrib, t.GIBSUF.GRed = dif(), dev(), red()
-	t.GIBSMun.GDif, t.GIBSMun.GDevTrib, t.GIBSMun.GRed = dif(), dev(), red()
-	t.GCBS.IndTransicao408 = "1"
-	t.GCBS.GDif, t.GCBS.GDevTrib, t.GCBS.GRed = dif(), dev(), red()
+	t.GIBSUF = nfe.IBSUF{PIBSUF: tipos.D("20"), GDif: dif("0.25"), GRed: red("10"), VIBSUF: tipos.D("2.15")}
+	t.GIBSMun = nfe.IBSMun{PIBSMun: tipos.D("16"), GDif: dif("0.20"), GRed: red("8"), VIBSMun: tipos.D("1.72")}
+	t.VIBS = tipos.D("3.87")
+	t.GCBS = nfe.CBS{PCBS: tipos.D("40"), IndTransicao408: "1", GDif: dif("0.50"), GRed: red("20"), VCBS: tipos.D("3.85"),
+		GDevTrib: &nfe.DevTributo{PDevTrib: tipos.Ptr(tipos.D("5")), VDevTrib: tipos.D("0.25")}}
 	t.GCBS.GALCZFMCBS = &nfe.ALCZFMCBS{TpALCZFMCBS: "1", NProcSuframa: "12345678", PAliqEfetRegCBS: tipos.D("0.9"), VTribRegCBS: tipos.D("0.23")}
 	t.GTribRegular = &nfe.TribRegular{CSTReg: "000", CClassTribReg: "000001"}
 	t.GTribCompraGov = &nfe.TribCompraGov{PAliqCBS: tipos.D("0.9"), VTribCBS: tipos.D("0.23")}
@@ -216,7 +217,8 @@ func TestCalcularTotaisDaReforma(t *testing.T) {
 		}, []string{"<gIBS>"}},
 		{"todos os grupos", notaCompleta(), []string{
 			"<ISTot><vIS>0.25</vIS></ISTot>", "<vBCIBSCBS>99.70</vBCIBSCBS>",
-			"<gIBSUF><vDif>0.01</vDif><vDevTrib>0.02</vDevTrib><vIBSUF>0.10</vIBSUF></gIBSUF>",
+			"<gIBSUF><vDif>0.25</vDif><vDevTrib>0.00</vDevTrib><vIBSUF>2.22</vIBSUF></gIBSUF>",
+			"<gCBS><vDif>0.50</vDif><vDevTrib>0.25</vDevTrib><vCBS>4.52</vCBS>",
 			"<gEstornoCred><vIBSEstCred>0.03</vIBSEstCred><vCBSEstCred>0.04</vCBSEstCred></gEstornoCred>",
 			"<vNFTot>99.70</vNFTot>",
 		}, nil},
@@ -341,6 +343,18 @@ func TestValidarReforma(t *testing.T) {
 		{"vIBS diferente da soma", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.VIBS = tipos.D("9") }, "det[1].imposto.IBSCBS.gIBSCBS.vIBS"},
 		{"base negativa", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.VBC = tipos.D("-1") }, "det[1].imposto.IBSCBS.gIBSCBS.vBC"},
 		{"alíquota de mil", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.PCBS = tipos.D("1000") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.pCBS"},
+		{"vCBS fora da conta", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.VCBS = tipos.D("70.00") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.vCBS"},
+		{"vIBSUF fora da conta", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSUF.VIBSUF = tipos.D("70.00") }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSUF.vIBSUF"},
+		{"vIBSMun fora da conta", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSMun.VIBSMun = tipos.D("70.00") }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSMun.vIBSMun"},
+		{"base sem a redução", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.VCBS = tipos.D("4.25") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.vCBS"},
+		{"diferimento fora da conta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSUF.GDif.VDif = tipos.D("0.50") }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSUF.gDif.vDif"},
+		{"alíquota efetiva fora da conta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSMun.GRed.PAliqEfet = tipos.D("9") }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSMun.gRed.pAliqEfet"},
+		{"alíquota efetiva sem o redutor da compra governamental", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.GCompraGov.PRedutor = tipos.D("5") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.gRed.pAliqEfet"},
+		{"CBS devolvida fora da conta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.GDevTrib.VDevTrib = tipos.D("1") }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.gDevTrib.vDevTrib"},
+		{"CBS devolvida sem percentual", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GCBS.GDevTrib.PDevTrib = nil }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.gDevTrib.pDevTrib"},
+		{"CBS devolvida na NFC-e", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.Mod = nfe.ModeloNFCe }, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.gDevTrib"},
+		{"IBS da UF devolvido", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSUF.GDevTrib = &nfe.DevTributo{} }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSUF.gDevTrib"},
+		{"IBS do município devolvido", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS.GIBSMun.GDevTrib = &nfe.DevTributo{} }, "det[1].imposto.IBSCBS.gIBSCBS.gIBSMun.gDevTrib"},
 		{"dois grupos de tributação", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GTransfCred = &nfe.TransfCred{} }, "det[1].imposto.IBSCBS"},
 		{"crédito presumido sem valor", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GCredPresOper.GIBSCredPres.VCredPres = nil }, "det[1].imposto.IBSCBS.gCredPresOper.gIBSCredPres"},
 		{"crédito 04 sem bem usado", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.IndBemMovelUsado = "" }, "det[1].prod.indBemMovelUsado"},
@@ -378,6 +392,9 @@ func TestValidarReforma(t *testing.T) {
 		{"regime normal com código de atividade", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Prod.CAtivSN = nfe.AtivSNRevenda }, "det[1].prod.cAtivSN"},
 		{"Simples com gIBSCBS", vendaDeUsado, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GIBSCBS = ibscbs("50000").GIBSCBS }, "det[1].imposto.IBSCBS.gIBSCBS"},
 		{"regime regular com gTribSN", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesComRegimeRegular }, "det[1].imposto.IBSCBS.gTribSN"},
+		{"opção pendente pelo regime regular com gTribSN", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) {
+			n.InfNFe.Emit.CRT, n.InfNFe.Emit.TpRegimeIBSCBS = nfe.RegimeNormal, nfe.PendenteSimplesRegular
+		}, "det[1].imposto.IBSCBS.gTribSN"},
 		{"MEI com IBSCBS", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.CRT = nfe.MEI }, "det[1].imposto.IBSCBS"},
 		{"regime 5", vendaDeUsado, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = "5" }, "emit.tpRegimeIBSCBS"},
 		{"regime do Simples no regime normal", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Emit.TpRegimeIBSCBS = nfe.SimplesComRegimeRegular }, "emit.tpRegimeIBSCBS"},
@@ -388,6 +405,11 @@ func TestValidarReforma(t *testing.T) {
 		{"declaração com outro texto", revendaNoRegimeRegular, func(_ *nfe.NFe, d *nfe.Det) { d.Imposto.IBSCBS.GCredPresOper.XDecPag = "pago" }, "det[1].imposto.IBSCBS.gCredPresOper.xDecPag"},
 		{"local da operação curto", revendaNoRegimeRegular, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.CIndOp = "1" }, "ide.cIndOp"},
 		{"ente governamental 9", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.GCompraGov.TpEnteGov = "9" }, "ide.gCompraGov.tpEnteGov"},
+		{"redutor que estoura a conta", notaCompleta, func(n *nfe.NFe, _ *nfe.Det) { n.InfNFe.Ide.GCompraGov.PRedutor = tipos.D("9999999999999") }, "ide.gCompraGov.pRedutor"},
+		{"valores no limite do leiaute", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) {
+			d.Imposto.IBSCBS.GIBSCBS.VBC = tipos.D("9999999999999.99")
+			d.Imposto.IBSCBS.GIBSCBS.GCBS.GRed.PAliqEfet, d.Imposto.IBSCBS.GIBSCBS.GCBS.GDif.PDif = tipos.D("999.9999"), tipos.D("999.9999")
+		}, "det[1].imposto.IBSCBS.gIBSCBS.gCBS.vCBS"},
 		{"antecipação com chave curta", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = "1" }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
 		{"antecipação de NFC-e", notaCompleta, func(_ *nfe.NFe, d *nfe.Det) { d.GPagAntecipado.GRefNFe[0].RefNFe = chaveDeNFCe }, "det[1].gPagAntecipado.gRefNFe[0].refNFe"},
 		{"antecipação da própria nota", notaCompleta, func(n *nfe.NFe, d *nfe.Det) {

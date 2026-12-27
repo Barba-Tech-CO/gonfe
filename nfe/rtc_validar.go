@@ -123,7 +123,7 @@ func (n *NFe) validarItemRTC(campo string, det *Det) Erros {
 	}
 	e = append(e, validarIS(campo+".imposto.IS", det.Imposto.IS)...)
 	if det.Imposto.IBSCBS != nil {
-		e = append(e, validarIBSCBS(campo+".imposto.IBSCBS", det.Imposto.IBSCBS)...)
+		e = append(e, n.validarIBSCBS(campo+".imposto.IBSCBS", det.Imposto.IBSCBS)...)
 	}
 	e = append(e, n.validarRegimeDoItem(campo, det)...)
 	return e
@@ -291,7 +291,7 @@ func validarIdentProd(campo string, prod *Prod) Erros {
 func (n *NFe) validarRegimeDoItem(campo string, det *Det) Erros {
 	var e Erros
 	emit, g := &n.InfNFe.Emit, det.Imposto.IBSCBS
-	regular := emit.TpRegimeIBSCBS == SimplesComRegimeRegular
+	regular := emit.TpRegimeIBSCBS == SimplesComRegimeRegular || emit.TpRegimeIBSCBS == PendenteSimplesRegular
 	pendente := emit.CRT == RegimeNormal && emit.TpRegimeIBSCBS != ""
 	campoAtiv, campoG := campo+".prod.cAtivSN", campo+".imposto.IBSCBS"
 
@@ -355,7 +355,7 @@ func validarIS(campo string, g *IS) Erros {
 
 // validarIBSCBS confere o grupo contra o esquema e a coerência dos valores: o vIBS é a soma do IBS da UF e do
 // município, menos o crédito presumido que se abate.
-func validarIBSCBS(campo string, g *IBSCBS) Erros {
+func (n *NFe) validarIBSCBS(campo string, g *IBSCBS) Erros {
 	var e Erros
 	e = append(e, noPadrao(campo+".CST", g.CST, padraoCST, "três dígitos")...)
 	e = append(e, noPadrao(campo+".cClassTrib", g.CClassTrib, padraoSeis, "seis dígitos")...)
@@ -373,7 +373,8 @@ func validarIBSCBS(campo string, g *IBSCBS) Erros {
 	if g.GCredPresOper != nil && g.GCredPresIBSZFM != nil {
 		e = append(e, erro(campo, "informe só um entre gCredPresOper e gCredPresIBSZFM"))
 	}
-	e = append(e, faixasIBSCBS(campo, g)...)
+	foraDaFaixa := faixasIBSCBS(campo, g)
+	e = append(e, foraDaFaixa...)
 
 	competencia := func(nome, v string) {
 		e = append(e, noPadrao(campo+"."+nome+".competApur", v, padraoCompetApur, "AAAA-MM a partir de 2025-01")...)
@@ -400,6 +401,9 @@ func validarIBSCBS(campo string, g *IBSCBS) Erros {
 	}
 	if t := g.GIBSCBS; t != nil {
 		e = append(e, coerenciaGIBSCBS(campo+".gIBSCBS", t, creditoAbatido(g.GCredPresOper))...)
+		if len(foraDaFaixa) == 0 { // um valor fora da faixa não entra em conta
+			e = append(e, n.calculoGIBSCBS(campo+".gIBSCBS", t)...)
+		}
 	}
 	return e
 }
@@ -436,6 +440,83 @@ func coerenciaGIBSCBS(campo string, t *GIBSCBS, credito tipos.Decimal) Erros {
 		e = append(e, noPadrao(campo+".gTribRegular.CSTReg", r.CSTReg, padraoCST, "três dígitos")...)
 		e = append(e, noPadrao(campo+".gTribRegular.cClassTribReg", r.CClassTribReg, padraoSeis, "seis dígitos")...)
 	}
+	return e
+}
+
+// tributo é uma das três parcelas do gIBSCBS, na forma que as regras de cálculo da NT 2025.002 têm em comum.
+type tributo struct {
+	campo, nomeValor, nomeAliquota string
+	aliquota, valor                tipos.Decimal
+	reducaoBase                    *tipos.Decimal
+	dif                            *Diferimento
+	dev                            *DevTributo
+	red                            *Reducao
+}
+
+// calculoGIBSCBS refaz a conta do IBS da UF, do IBS do município e da CBS com os valores que o chamador informou.
+func (n *NFe) calculoGIBSCBS(campo string, t *GIBSCBS) Erros {
+	var e Erros
+	redBC := t.GRedBC
+	if redBC == nil {
+		redBC = &RedBC{}
+	}
+	uf, mun, cbs := &t.GIBSUF, &t.GIBSMun, &t.GCBS
+	for _, p := range []tributo{
+		{campo + ".gIBSUF", "vIBSUF", "pIBSUF", uf.PIBSUF, uf.VIBSUF, redBC.VRedBCIBS, uf.GDif, uf.GDevTrib, uf.GRed},
+		{campo + ".gIBSMun", "vIBSMun", "pIBSMun", mun.PIBSMun, mun.VIBSMun, redBC.VRedBCIBS, mun.GDif, mun.GDevTrib, mun.GRed},
+		{campo + ".gCBS", "vCBS", "pCBS", cbs.PCBS, cbs.VCBS, redBC.VRedBCCBS, cbs.GDif, cbs.GDevTrib, cbs.GRed},
+	} {
+		e = append(e, n.calculoDoTributo(t.VBC, p)...)
+	}
+	if uf.GDevTrib != nil {
+		e = append(e, erro(campo+".gIBSUF.gDevTrib", "o IBS da UF não tem devolução (rejeição 1111)"))
+	}
+	if mun.GDevTrib != nil {
+		e = append(e, erro(campo+".gIBSMun.gDevTrib", "o IBS do município não tem devolução (rejeição 1112)"))
+	}
+	if cbs.GDevTrib != nil && n.InfNFe.Ide.Mod == ModeloNFCe {
+		e = append(e, erro(campo+".gCBS.gDevTrib", "a devolução da CBS não vale na NFC-e (rejeição 1187)"))
+	} else if cbs.GDevTrib != nil && cbs.GDevTrib.PDevTrib == nil {
+		e = append(e, erro(campo+".gCBS.gDevTrib.pDevTrib", "o percentual é obrigatório (rejeição 1188)"))
+	}
+	return e
+}
+
+// calculoDoTributo confere a alíquota efetiva (UB28-10, UB47-10 e UB66-10), o diferimento (UB23-10, UB42-10 e UB61-10),
+// a devolução (UB63-10) e o valor (UB35-10, UB54-10 e UB67-10). O diferimento e a devolução incidem sobre a base cheia.
+func (n *NFe) calculoDoTributo(vBC tipos.Decimal, p tributo) Erros {
+	var e Erros
+	conferir := func(nome string, informado, calculado tipos.Decimal) {
+		if informado.Subtrair(calculado).Abs().Comparar(ToleranciaCentavos) > 0 {
+			e = append(e, erro(p.campo+"."+nome, "valor informado %s; a base e a alíquota do item dão %s", informado, calculado))
+		}
+	}
+	cem := tipos.D("100")
+	aliquota := p.aliquota
+	if p.red != nil {
+		aliquota = aliquota.Percentual(cem.Subtrair(p.red.PRedAliq), 8)
+		if g := n.InfNFe.Ide.GCompraGov; g != nil && faixa("", g.PRedutor, maxAliquotaRTC) == nil {
+			aliquota = aliquota.Percentual(cem.Subtrair(g.PRedutor), 8)
+		}
+		aliquota = aliquota.ComCasas(4)
+		if !p.red.PAliqEfet.Igual(aliquota) {
+			e = append(e, erro(p.campo+".gRed.pAliqEfet", "alíquota efetiva %s; a %s com as reduções dá %s", p.red.PAliqEfet, p.nomeAliquota, aliquota))
+		}
+		aliquota = p.red.PAliqEfet
+	}
+	esperado := vBC.Subtrair(valor(p.reducaoBase)).Percentual(aliquota, 2)
+	cheio := vBC.Percentual(aliquota, 4)
+	if p.dif != nil {
+		conferir("gDif.vDif", p.dif.VDif, cheio.Percentual(p.dif.PDif, 2))
+		esperado = esperado.Subtrair(p.dif.VDif)
+	}
+	if p.dev != nil {
+		if p.dev.PDevTrib != nil {
+			conferir("gDevTrib.vDevTrib", p.dev.VDevTrib, cheio.Percentual(*p.dev.PDevTrib, 2))
+		}
+		esperado = esperado.Subtrair(p.dev.VDevTrib)
+	}
+	conferir(p.nomeValor, p.valor, esperado)
 	return e
 }
 
