@@ -165,6 +165,8 @@ informam `Prod.CAtivSN` em cada item. A tabela vale para o fornecimento: na
 devolução (`FinalidadeDevolucao`), o grupo repete o da nota do fornecedor.
 
 A biblioteca não calcula o tributo nem escolhe o CST e o `cClassTrib`: informe-os.
+O `Validar` refaz a conta com a base e as alíquotas informadas e recusa o valor
+que não bate.
 
 Na venda de um carro usado comprado de pessoa física, o item aponta a nota da
 compra; sem ela a SEFAZ rejeita (1038):

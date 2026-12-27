@@ -165,7 +165,8 @@ it fill in `Prod.CAtivSN` on every item. The table is for supplies: on a return
 (`FinalidadeDevolucao`), the group mirrors the supplier's invoice.
 
 The library neither computes the tax nor picks the CST and `cClassTrib`: supply
-them.
+them. `Validar` redoes the math with the base and rates given and refuses a
+value that does not match.
 
 When selling a used car bought from an individual, the item points to the
 purchase invoice; without it SEFAZ rejects the document (1038):

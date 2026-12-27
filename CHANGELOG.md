@@ -20,6 +20,8 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
   `Ide.DPrevEntrega`, `Ide.CMunFGIBS`, `Ide.CIndOp` e `Ide.GCompraGov`.
 - `xsd.NFe`: o esquema oficial da NF-e (pacote 010i v1.02) entra nos testes, e
   o gate `TestModelFollowsTheSchema` passa a cobrir a NF-e.
+- `Validar` refaz a conta do IBS e da CBS de cada item (alíquota efetiva,
+  diferimento, devolução e valor) com a base e as alíquotas informadas.
 
 ### Mudança de comportamento
 
@@ -32,6 +34,9 @@ o [versionamento semântico](https://semver.org/lang/pt-BR/).
   valores novos no DANFE e uma nota autorizada em homologação.
 - A conferência do `Det.VItem` contra a soma do item (regra VB01-10), que a NT
   marca como implementação futura.
+- O Simples informa o `Prod.CAtivSN` em todo item (NT 2026.005, item 2.2). A NT
+  não tem regra de rejeição para a falta dele, e o `Validar` só o cobra no item
+  que já tem o `Imposto.IBSCBS`.
 - A NT 2025.002 v1.60 torna o `vBCIBSCBS` do total facultativo, mas o esquema
   010i v1.02 ainda o exige: a biblioteca sempre o escreve.
 
